@@ -1,0 +1,3 @@
+/live/game/:id /game/live/:id 301
+/daily/game/:id /game/daily/:id 301
+/game/* /game 200

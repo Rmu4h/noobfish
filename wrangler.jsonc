@@ -1,0 +1,7 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "noobfish",
+  "compatibility_date": "2026-12-01",
+  // Static files only: no server code runs, so there is nothing to pay for or maintain.
+  "assets": { "directory": "./out", "not_found_handling": "404-page" }
+}

@@ -1,0 +1,32 @@
+# NoobFish
+
+@AGENTS.md
+
+## What it is
+Free review of Chess.com games that shows only the moments that mattered.
+
+## Stack
+Next.js (static export) + TypeScript + Tailwind. Hosted on Cloudflare as static files.
+chess.js for rules, Stockfish 19 lite (WASM) in a Web Worker, Dexie for IndexedDB.
+
+## Commands
+- `npm run dev`, `npm test`, `npm run typecheck`, `npm run lint`
+- `npm run build` writes `out/`; `npm run preview` serves it with Cloudflare's routing
+- Deploy: push to `main`
+
+## Structure
+- `app/` pages. `/game` serves every `/game/live/<id>` address (see `public/_redirects`)
+- `components/` UI; `components/review/` the review screens; `components/ui/` shadcn-style primitives
+- `lib/analysis/` engine, classification rules, explanations
+- `lib/chess/` positions and material; `lib/chesscom/` links and the official API; `lib/store.ts` browser storage
+- `tests/` Vitest; analysis tests run the real engine
+
+## Rules
+- English UI only.
+- Heavy computation in Web Workers only.
+- No GPL UI libraries. Stockfish stays a separate, unmodified worker file.
+- Do not use Chess.com's pieces, icons, fonts, colors or feature names. Describe compatibility only ("for Chess.com games").
+- Only the official Chess.com API, one request at a time.
+- Explanations state only what the code has verified on the board.
+- Raise `RULES_VERSION` in `lib/store.ts` when rules or explanations change.
+- This repository may be public: no secrets and no internal documents.
