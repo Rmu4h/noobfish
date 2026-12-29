@@ -6,7 +6,7 @@ import { analyzeGame, type Analysis } from "@/lib/analysis/analyze";
 import { startBrowserEngine } from "@/lib/analysis/engine";
 import { moveNumber, type ParsedGame } from "@/lib/chess/game";
 import { outcomeOf, type GameRecord, type Player } from "@/lib/chesscom/api";
-import { loadReview, saveReview } from "@/lib/store";
+import { loadReview, rememberedName, rememberName, saveReview } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { BoardWithBar, type BoardArrow } from "../board";
 import { Fish, FishSays } from "../fish";
@@ -75,6 +75,11 @@ type View = { screen: "summary" } | { screen: "move"; ply: number; step: number 
 export function Review({ record, game, initialSide }: { record: GameRecord; game: ParsedGame; initialSide: Color }) {
   const { analysis, failed, retry } = useAnalysis(record, game);
   const [side, setSide] = useState(initialSide);
+  const switchSide = () => {
+    setSide(side === "w" ? "b" : "w");
+    // A link does not say who is looking, so the first switch tells us which player the visitor is.
+    if (!rememberedName()) rememberName((side === "w" ? record.black : record.white).name);
+  };
   const [view, setView] = useState<View>({ screen: "summary" });
   const [early, setEarly] = useState(false);
 
@@ -273,7 +278,7 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
         {graph}
         <StatsTable analysis={analysis} plies={game.plies} side={side} opponent={opponent.name} />
         {progress}
-        <button type="button" className="mt-auto min-h-11 text-link underline hover:text-ink" onClick={() => setSide(side === "w" ? "b" : "w")}>
+        <button type="button" className="mt-auto min-h-11 text-link underline hover:text-ink" onClick={switchSide}>
           Review as {opponent.name} instead
         </button>
       </Panel>

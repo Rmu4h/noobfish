@@ -2,8 +2,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "noobfish",
   "compatibility_date": "2026-12-01",
-  // Static files only: no server code runs, so there is nothing to pay for or maintain.
-  "assets": { "directory": "./out", "not_found_handling": "404-page" },
+  // Pages are static files. Server code runs only for /api/, to find out who played a game.
+  "main": "worker/index.ts",
+  "assets": { "directory": "./out", "not_found_handling": "404-page", "run_worker_first": ["/api/*"] },
   // Cloudflare builds a preview of every other branch and needs this block, even empty.
   "previews": {}
 }

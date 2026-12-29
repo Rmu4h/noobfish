@@ -1,4 +1,4 @@
-import { parseGameLink, type GameRef } from "./link";
+import { isUsername, parseGameLink, type GameRef } from "./link";
 
 /** Official Published-Data API. Read from the visitor's browser, one request at a time. */
 const API = "https://api.chess.com/pub";
@@ -80,11 +80,34 @@ export async function loadMonth(url: string, signal?: AbortSignal): Promise<Game
 
 const compareIds = (a: string, b: string) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
 
-/** Finds a game by id in a player's archives, starting with the newest month. */
-export async function findGame(ref: GameRef, username: string, signal?: AbortSignal): Promise<GameRecord> {
-  const months = (await listMonths(username, signal)).slice(0, MAX_MONTHS);
-  for (const [i, month] of months.entries()) {
-    const games = await loadMonth(month, signal);
+export type Players = { white: string; black: string; month: string | null };
+
+/** Asks our server who played a game. Null means unknown, and then the visitor has to tell us. */
+export async function whoPlayed(ref: GameRef): Promise<Players | null> {
+  try {
+    const res = await fetch(`/api/game/${ref.kind}/${ref.id}`);
+    if (!res.ok) return null;
+    const p: Players = await res.json();
+    return isUsername(p.white) && isUsername(p.black) ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Finds a game by id in a player's archives, starting with the newest month.
+ * `month` ("2026/12"), when known, is looked at first and may be older than the search limit.
+ */
+export async function findGame(ref: GameRef, username: string, month?: string | null): Promise<GameRecord> {
+  const all = await listMonths(username);
+  const known = month && all.find((url) => url.endsWith(`/${month}`));
+  if (known) {
+    const hit = (await loadMonth(known)).find((g) => g.id === ref.id && g.kind === ref.kind);
+    if (hit) return hit;
+  }
+  const months = all.slice(0, MAX_MONTHS);
+  for (const [i, url] of months.entries()) {
+    const games = await loadMonth(url);
     const hit = games.find((g) => g.id === ref.id && g.kind === ref.kind);
     if (hit) return hit;
     // Live ids grow over time, so a month that is entirely older ends the search.
