@@ -18,7 +18,7 @@ npm run lint
 
 ## Deploy (Cloudflare)
 
-The site is static files only, described in `wrangler.jsonc`. In Cloudflare: **Workers & Pages → Create → import this repository**, then:
+The site is static files only, described in `wrangler.jsonc`. In Cloudflare: **Workers & Pages → Create application → GitHub → this repository**. Keep the project name `noobfish`, as in `wrangler.jsonc`, then:
 
 | Setting | Value |
 |---|---|
