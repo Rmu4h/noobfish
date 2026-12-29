@@ -5,7 +5,7 @@ export const RULES = {
   missedGift: 15,
   brilliantSlack: 2,
   brilliantMaxWinBefore: 90,
-  brilliantMinWinAfter: 45,
+  brilliantMinWinAfter: 52,
   alternative: 5,
 };
 

@@ -15,7 +15,7 @@ describe("classify", () => {
     [{ winAfter: 35 }, "blunder"],
     [{ winEarlier: 30, winAfter: 35 }, "missed"],
     [{ winEarlier: null, winAfter: 35 }, "blunder"],
-    [{ isBest: true, isSacrifice: (): boolean => true }, "brilliant"],
+    [{ isBest: true, winAfter: 60, winBefore: 60, isSacrifice: (): boolean => true }, "brilliant"],
     [{ isBest: true, winBefore: 95, winAfter: 95, isSacrifice: (): boolean => true }, "best"],
     [{ isBest: true, winBefore: 20, winAfter: 20, isSacrifice: (): boolean => true }, "best"],
   ])("%o is %s", (input, type) => expect(move(input)).toBe(type));

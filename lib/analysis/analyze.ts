@@ -101,6 +101,10 @@ export async function analyzeGame(
       await evaluate(i, CHECK);
       await evaluate(i + 1, { ...CHECK, lines: 1 });
       verdict = judge(i);
+      // A sacrifice only counts as brilliant when nothing simpler was about as good.
+      const other = lines[i].find((l) => l.moves[0] !== plies[i].uci);
+      if (verdict.type === "brilliant" && other && verdict.winAfter - other.win <= RULES.alternative)
+        verdict = { ...verdict, type: verdict.isBest ? "best" : "good" };
     }
     const { type, winBefore, winAfter, isBest, accept } = verdict;
     if (isKeyType(type)) {

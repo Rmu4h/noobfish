@@ -78,12 +78,14 @@ function punishment(ply: Ply, after: string, reply: LineStep[], mate: number | n
     const from = ply.uci.slice(0, 2) as Square;
     const to = ply.uci.slice(2, 4) as Square;
     // A lone pawn does not explain a big drop, so only name it when there is more to say.
-    const worthNaming = t.gain >= 2 || fork;
+    // Taking back after a trade is not a loss, so count what the played move took.
+    const before = new Chess(ply.fen);
+    const traded = before.get(ply.uci.slice(2, 4) as Square);
+    const worthNaming = t.gain - (traded ? VALUE[traded.type] : 0) >= 2 || fork;
     // A plain capture speaks for itself; a fork needs its follow-up.
     const show = fork ? line : reply.slice(0, 1);
 
     if (worthNaming) {
-      const before = new Chess(ply.fen);
       const now = new Chess(after);
       const mover = before.get(from)!.type;
       if (square === to) return { text: `The ${name} isn’t safe on ${square}. ${say} ${wins}${tail}.`, line: show };
@@ -187,5 +189,6 @@ export function explainBrilliant(ply: Ply, accept: LineStep, follow: EngineLine 
   if (next[0] && swing >= 1) {
     return { why: `${intro} If ${notate(accept)}, you win back more, starting with ${notate(next[0])}.`, line };
   }
-  return { why: `${intro} It works, because what you get in return is worth more than the ${taken}.`, line };
+  const chances = follow ? ` If ${notate(accept)}, your winning chances are still ${Math.round(follow.win)}%.` : "";
+  return { why: intro + chances, line };
 }

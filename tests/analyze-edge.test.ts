@@ -41,3 +41,14 @@ test("a game from a custom position", async () => {
   expect(m.type).toBe("blunder");
   expect(m.why).toBe("You had checkmate in one: Rd8#.");
 });
+
+test("a common opening trick is not called brilliant", async () => {
+  const a = await run("1. e4 e5 2. Nf3 Nc6 3. Nc3 Bc5 4. Nxe5 Nxe5 5. d4 Bd6 6. dxe5 Bxe5 *");
+  expect(a.moments.filter((m) => m.type === "brilliant")).toEqual([]);
+});
+
+test("a recapture after a trade is not called a lost piece", async () => {
+  const fen = "4r1k1/pp3pb1/2p3p1/q2bn1Bp/4p3/1PN4P/P2N1PP1/2Q1R1K1 w - - 4 28";
+  const a = await run(`[SetUp "1"]\n[FEN "${fen}"]\n\n28. Nxd5 cxd5 *`);
+  expect(a.moments.map((m) => m.why).join()).not.toContain("isn’t safe");
+});
