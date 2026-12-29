@@ -3,7 +3,7 @@
 import type { Color } from "chess.js";
 import { useCallback, useEffect, useState } from "react";
 import { parsePgn, type ParsedGame } from "@/lib/chess/game";
-import { ApiError, findGame, sideOf, type GameRecord } from "@/lib/chesscom/api";
+import { ApiError, findGame, sideOf, whoPlayed, type GameRecord } from "@/lib/chesscom/api";
 import { gamePath, isUsername, parseGameLink, type GameRef } from "@/lib/chesscom/link";
 import { loadGame, rememberedName, saveGame } from "@/lib/store";
 import { FishSays } from "../fish";
@@ -36,13 +36,14 @@ function open(record: GameRecord, name: string | null): State {
 export function GameLoader() {
   const [state, setState] = useState<State>({ step: "loading" });
 
-  const search = useCallback(async (ref: GameRef, name: string) => {
+  /** `name` is whose games to search; `viewer` is who is looking, when that is known. */
+  const search = useCallback(async (ref: GameRef, name: string, viewer = name, month?: string | null) => {
     setState({ step: "loading" });
     try {
-      const record = await findGame(ref, name);
+      const record = await findGame(ref, name, month);
       await saveGame(record);
-      window.history.replaceState(null, "", gamePath(ref, name));
-      setState(open(record, name));
+      window.history.replaceState(null, "", gamePath(ref, viewer));
+      setState(open(record, viewer));
     } catch (e) {
       const problem = e instanceof ApiError ? e.problem : "no-game";
       setState(problem === "too-new" ? { step: "too-new", ref, name } : { step: "ask-name", ref, name, problem: PROBLEM[problem] });
@@ -57,8 +58,12 @@ export function GameLoader() {
       const name = linked && isUsername(linked) ? linked : rememberedName();
       const saved = await loadGame(ref);
       if (saved) setState(open(saved, name));
-      else if (name) await search(ref, name);
-      else setState({ step: "ask-name", ref });
+      else {
+        const players = await whoPlayed(ref);
+        if (players) await search(ref, players.white, name, players.month);
+        else if (name) await search(ref, name);
+        else setState({ step: "ask-name", ref });
+      }
     })();
   }, [search]);
 
@@ -70,7 +75,7 @@ export function GameLoader() {
         {state.step === "loading" && (
           <FishSays mood="think" size={110}>
             <h1 className="text-2xl leading-tight">Fetching your game</h1>
-            <p role="status">Looking through the player’s games on Chess.com.</p>
+            <p role="status">Getting the moves from Chess.com.</p>
           </FishSays>
         )}
         {state.step === "bad-link" && (
@@ -89,7 +94,7 @@ export function GameLoader() {
               <p>
                 {state.problem
                   ? "Try the username of either player. Games still in progress can’t be reviewed."
-                  : "Chess.com lists games by player. Type your username once and we’ll remember it on this device."}
+                  : "We couldn’t tell from the link alone. Type your username once and we’ll remember it on this device."}
               </p>
             </FishSays>
             <UsernameForm key={state.name} initial={state.name} action="Open game" problem={state.problem} onSubmit={(name) => search(state.ref, name)} />

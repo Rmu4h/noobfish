@@ -15,13 +15,15 @@ export default function Privacy() {
         <p>NoobFish has no accounts and no database of its own. Your games are analyzed on your device.</p>
         <h2>What stays in your browser</h2>
         <p>
-          The last Chess.com username you typed, the games you opened, and their reviews. This makes a review open
+          The last Chess.com username you typed or picked, the games you opened, and their reviews. This makes a review open
           instantly the next time. Clearing this site’s data in your browser deletes all of it.
         </p>
         <h2>What leaves your browser</h2>
         <p>
-          When you look up a game, your browser asks Chess.com’s public API for that player’s public games. Chess.com
-          receives the username and your IP address, as with any visit to their site.
+          When you open a game link, our server asks Chess.com who played that game. It sends only the game’s number,
+          nothing about you, and we don’t keep a list of the games people open. Your browser then asks Chess.com’s
+          public API for that player’s public games. Chess.com receives the username and your IP address, as with any
+          visit to their site.
         </p>
         <p>
           The site is hosted by Cloudflare, which processes technical data such as IP addresses to deliver pages and

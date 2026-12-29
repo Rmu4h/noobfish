@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { countMoves, describeTime, findGame, outcomeOf, sideOf, toRecord } from "@/lib/chesscom/api";
+import { countMoves, describeTime, findGame, outcomeOf, sideOf, toRecord, whoPlayed } from "@/lib/chesscom/api";
 import { gamePath, parseGameLink } from "@/lib/chesscom/link";
+import worker from "@/worker";
 
 describe("parseGameLink", () => {
   test.each([
@@ -54,6 +55,15 @@ describe("findGame", () => {
     expect((await findGame(ref(2000001), "Anna")).id).toBe("2000001");
     expect(seen).toHaveLength(3);
   });
+  test("a known month is read first", async () => {
+    const seen = serve(pages);
+    expect((await findGame(ref(1000001), "anna", "2026/10")).id).toBe("1000001");
+    expect(seen).toHaveLength(2);
+  });
+  test("a wrong month falls back to the search", async () => {
+    serve(pages);
+    expect((await findGame(ref(2000001), "anna", "2026/10")).id).toBe("2000001");
+  });
   test("a game newer than everything published", async () => {
     serve(pages);
     await expect(findGame(ref(3000009), "anna")).rejects.toMatchObject({ problem: "too-new" });
@@ -70,6 +80,45 @@ describe("findGame", () => {
     await expect(findGame(ref(1000001), "anna")).rejects.toMatchObject({ problem: "busy" });
     vi.stubGlobal("fetch", async () => Promise.reject(new TypeError("Failed to fetch")));
     await expect(findGame(ref(1000001), "anna")).rejects.toMatchObject({ problem: "offline" });
+  });
+});
+
+describe("who played", () => {
+  const link = { kind: "live" as const, id: "123456789" };
+  const lookup = "https://www.chess.com/callback/live/game/123456789";
+  const ask = (path = "/api/game/live/123456789", init?: RequestInit) => worker.fetch(new Request(`https://noobfish.com${path}`, init));
+
+  test("the server returns only names and month", async () => {
+    const seen = serve({ [lookup]: { game: { pgnHeaders: { White: "Anna", Black: "Ben", Date: "2026.11.30", EndDate: "2026.12.01" } } } });
+    expect(await (await ask()).json()).toEqual({ white: "Anna", black: "Ben", month: "2026/12" });
+    expect(seen).toEqual([lookup]);
+  });
+  test("a refusal, a changed answer and a dead connection are reported once", async () => {
+    let calls = 0;
+    vi.stubGlobal("fetch", async () => (calls++, new Response("", { status: 403, headers: { "cf-mitigated": "challenge" } })));
+    const refused = await ask();
+    expect([refused.status, await refused.json(), calls]).toEqual([502, { error: "refused", status: 403, check: "challenge" }, 1]);
+    vi.stubGlobal("fetch", async () => new Response("<html>"));
+    expect((await ask()).status).toBe(502);
+    vi.stubGlobal("fetch", async () => Promise.reject(new TypeError()));
+    expect((await ask()).status).toBe(502);
+  });
+  test("other addresses never reach Chess.com", async () => {
+    const seen = serve({});
+    for (const path of ["/api/", "/api/game/live/12a4567", "/api/game/other/123456789", "/api/game/live/123456789/x"])
+      expect((await ask(path)).status).toBe(404);
+    expect((await ask(undefined, { method: "POST" })).status).toBe(405);
+    expect(seen).toEqual([]);
+  });
+  test("the page treats any failure as unknown", async () => {
+    serve({ "/api/game/live/123456789": { white: "Anna", black: "Ben", month: null } });
+    expect(await whoPlayed(link)).toMatchObject({ white: "Anna" });
+    serve({});
+    expect(await whoPlayed(link)).toBeNull();
+    serve({ "/api/game/live/123456789": { white: "../x", black: "Ben" } });
+    expect(await whoPlayed(link)).toBeNull();
+    vi.stubGlobal("fetch", async () => Promise.reject(new TypeError()));
+    expect(await whoPlayed(link)).toBeNull();
   });
 });
 

@@ -6,7 +6,7 @@
 Free review of Chess.com games: steps through every move and explains the ones that mattered.
 
 ## Stack
-Next.js (static export) + TypeScript + Tailwind. Hosted on Cloudflare as static files.
+Next.js (static export) + TypeScript + Tailwind. Hosted on Cloudflare as static files, plus one small Worker (`worker/`) for `/api/game/`.
 chess.js for rules, Stockfish 19 lite (WASM) in a Web Worker, Dexie for IndexedDB.
 
 ## Commands
@@ -26,7 +26,8 @@ chess.js for rules, Stockfish 19 lite (WASM) in a Web Worker, Dexie for IndexedD
 - Heavy computation in Web Workers only.
 - No GPL UI libraries. Stockfish stays a separate, unmodified worker file.
 - Do not use Chess.com's pieces, icons, fonts, colors or feature names. Describe compatibility only ("for Chess.com games").
-- Only the official Chess.com API, one request at a time.
+- Games come only from the official Chess.com API, one request at a time.
+- One exception, chosen by the owner: `worker/` asks an undocumented Chess.com address who played a game. The site must work without it. If Chess.com refuses, never work around it.
 - Explanations state only what the code has verified on the board.
 - Raise `RULES_VERSION` in `lib/store.ts` when rules or explanations change.
 - This repository may be public: no secrets and no internal documents.
