@@ -24,7 +24,7 @@ const PROBLEM: Record<string, string> = {
   "no-player": "We couldn’t find that player on Chess.com.",
   "no-game": "We couldn’t find this game among that player’s games from the last two years.",
   busy: "Chess.com is busy right now. Wait a minute and try again.",
-  offline: "We couldn’t reach Chess.com. Check your connection and try again.",
+  offline: "Chess.com didn’t answer. Check your connection, turn off your VPN if you use one, and try again.",
 };
 
 function open(record: GameRecord, name: string | null): State {
