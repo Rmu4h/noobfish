@@ -5,10 +5,8 @@ import type { ParsedGame } from "@/lib/chess/game";
 import type { Outcome } from "@/lib/chesscom/api";
 import { cn } from "@/lib/utils";
 import { MoveTypeIcon } from "../icons";
+import { TYPE_NAME } from "./win-graph";
 
-const NAME: Record<MoveType, string> = {
-  brilliant: "Brilliant", best: "Best", good: "Good", mistake: "Mistake", missed: "Missed chance", blunder: "Blunder",
-};
 const COLOR: Record<MoveType, string> = {
   brilliant: "text-brilliant", best: "text-best", good: "text-good", mistake: "text-mistake", missed: "text-missed", blunder: "text-blunder",
 };
@@ -58,7 +56,7 @@ export function StatsTable({ analysis, plies, side, opponent }: { analysis: Anal
         </tr>
         {MOVE_TYPES.map((t, i) => (
           <tr key={t} className={cn("h-[37px]", i === 0 && "border-t border-line")}>
-            <th scope="row" className="text-left font-medium">{NAME[t]}</th>
+            <th scope="row" className="text-left font-medium">{TYPE_NAME[t]}</th>
             <td className={cn(number, COLOR[t])}>{you.counts[t]}</td>
             <td><span className="flex justify-center"><MoveTypeIcon type={t} /></span></td>
             <td className={cn(number, COLOR[t])}>{them.counts[t]}</td>
