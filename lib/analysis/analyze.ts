@@ -12,7 +12,7 @@ export type KeyMoment = {
   ply: number;
   no: number;
   color: Color;
-  type: KeyType;
+  type: KeyType | "mistake";
   san: string;
   uci: string;
   /** Winning chances of the player who moved. */
@@ -28,13 +28,20 @@ export type KeyMoment = {
   line: LineStep[];
 };
 
-export type MoveResult = { type: MoveType; accuracy: number };
+export type MoveResult = {
+  type: MoveType;
+  accuracy: number;
+  /** The engine's choice when the player picked another move. */
+  better: string | null;
+};
 
 export type Analysis = {
   /** White's winning chance in every analyzed position. */
   wins: number[];
   moves: MoveResult[];
   moments: KeyMoment[];
+  /** Explained like key moments, but not counted among them. */
+  mistakes: KeyMoment[];
   done: boolean;
 };
 
@@ -61,6 +68,7 @@ export async function analyzeGame(
   const lines: EngineLine[][] = [];
   const moves: MoveResult[] = [];
   const moments: KeyMoment[] = [];
+  const mistakes: KeyMoment[] = [];
 
   const evaluate = async (i: number, options: SearchOptions) => {
     const chess = new Chess(fens[i]);
@@ -107,7 +115,7 @@ export async function analyzeGame(
         verdict = { ...verdict, type: verdict.isBest ? "best" : "good" };
     }
     const { type, winBefore, winAfter, isBest, accept } = verdict;
-    if (isKeyType(type)) {
+    if (isKeyType(type) || type === "mistake") {
       const ply = plies[i];
       const [first, second] = lines[i];
       const suggest = (l: EngineLine | undefined): Suggestion | null => {
@@ -137,7 +145,7 @@ export async function analyzeGame(
           winAfter,
         });
       }
-      moments.push({
+      (type === "mistake" ? mistakes : moments).push({
         ply: i,
         no: moveNumber(ply.fen),
         color: ply.color,
@@ -148,15 +156,20 @@ export async function analyzeGame(
         after: winAfter,
         best,
         alt: best && close && second.moves[0] !== ply.uci ? suggest(second) : null,
-        only: !close,
+        // Mistakes only get the one-line scan, which says nothing about other moves.
+        only: type !== "mistake" && !close,
         why: explanation.why,
         line: explanation.line,
       });
     }
-    moves.push({ type, accuracy: moveAccuracy(isBest ? 0 : Math.max(0, winBefore - winAfter)) });
-    onProgress({ wins: wins.slice(0, i + 2), moves: [...moves], moments: [...moments], done: false });
+    moves.push({
+      type,
+      accuracy: moveAccuracy(isBest ? 0 : Math.max(0, winBefore - winAfter)),
+      better: isBest ? null : (playLine(plies[i].fen, lines[i][0]?.moves.slice(0, 1) ?? [])[0]?.san ?? null),
+    });
+    onProgress({ wins: wins.slice(0, i + 2), moves: [...moves], moments: [...moments], mistakes: [...mistakes], done: false });
   }
-  return { wins, moves, moments, done: true };
+  return { wins, moves, moments, mistakes, done: true };
 }
 
 export function summarize(analysis: Analysis, plies: ParsedGame["plies"], color: Color) {

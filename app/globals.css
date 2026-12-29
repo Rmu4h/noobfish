@@ -21,6 +21,8 @@
   --color-mistake: #f5e07a;
   --color-missed: #ffb36b;
   --color-blunder: #ff9096;
+  /* Solid fill behind white text */
+  --color-danger: #d62839;
 
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   --font-display: var(--font-montserrat), "Segoe UI", Arial, sans-serif;

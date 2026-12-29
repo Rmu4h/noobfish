@@ -12,12 +12,12 @@ import { BoardWithBar, type BoardArrow } from "../board";
 import { Fish, FishSays } from "../fish";
 import { Icon, MoveTypeIcon } from "../icons";
 import { Panel, Stage } from "../layout";
-import { Button, buttonVariants } from "../ui/button";
-import { MomentBody, MoveList } from "./moment-panel";
+import { Button } from "../ui/button";
+import { MomentBody, MoveBody, MoveList, TypeBadge } from "./moment-panel";
 import { StatsTable, verdict } from "./summary-panel";
 import { TYPE_NAME, WinGraph } from "./win-graph";
 
-const EMPTY: Analysis = { wins: [], moves: [], moments: [], done: false };
+const EMPTY: Analysis = { wins: [], moves: [], moments: [], mistakes: [], done: false };
 
 function PlayerRow({ player, color }: { player: Player; color: Color }) {
   return (
@@ -70,7 +70,7 @@ function useAnalysis(record: GameRecord, game: ParsedGame) {
 
 const squares = (uci: string) => [uci.slice(0, 2), uci.slice(2, 4)];
 
-type View = { screen: "summary" } | { screen: "moment"; index: number; step: number; browse: number | null };
+type View = { screen: "summary" } | { screen: "move"; ply: number; step: number };
 
 export function Review({ record, game, initialSide }: { record: GameRecord; game: ParsedGame; initialSide: Color }) {
   const { analysis, failed, retry } = useAnalysis(record, game);
@@ -82,10 +82,30 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
   const analyzed = analysis.moves.length;
   const moments = useMemo(() => analysis.moments.filter((m) => m.color === side), [analysis.moments, side]);
   const wins = useMemo(() => analysis.wins.map((w) => (side === "w" ? w : 100 - w)), [analysis.wins, side]);
-  const open = (index: number) => setView({ screen: "moment", index: (index + moments.length) % moments.length, step: 0, browse: null });
+  /** Shows a move; going past either end returns to the summary. */
+  const open = (ply: number) => {
+    if (ply >= 0 && ply < total && ply >= analyzed) return;
+    setView(ply < 0 || ply >= total ? { screen: "summary" } : { screen: "move", ply, step: 0 });
+  };
+  useEffect(() => {
+    if (view.screen !== "move") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === "ArrowRight") open(view.ply + 1);
+      else if (e.key === "ArrowLeft") open(view.ply - 1);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const [me, opponent] = side === "w" ? [record.white, record.black] : [record.black, record.white];
-  const moment = view.screen === "moment" ? moments[view.index] : undefined;
+  // Only your own moves are explained: the texts speak to the player who moved.
+  const moment =
+    view.screen === "move"
+      ? [...analysis.moments, ...analysis.mistakes].find((m) => m.ply === view.ply && m.color === side)
+      : undefined;
   const waiting = !analysis.done && !early;
 
   // What the board shows.
@@ -100,8 +120,8 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
     marks = squares(game.plies[ply].uci);
     label = `Position after ${game.plies[ply].san}`;
   };
-  if (view.screen === "moment" && moment) {
-    if (view.browse !== null) showPly(view.browse);
+  if (view.screen === "move") {
+    if (!moment) showPly(view.ply);
     else if (view.step) {
       const s = moment.line[view.step - 1];
       fen = s.fen;
@@ -183,14 +203,16 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
   }
 
   const graph = (
-    <WinGraph wins={wins} total={total} moments={moments} current={view.screen === "moment" ? view.index : null} onPick={open} />
+    <WinGraph wins={wins} total={total} moments={moments} current={view.screen === "move" ? view.ply : null} onPick={open} />
   );
   const progress = !analysis.done && (
-    <p role="status" className="text-muted">Still analyzing: {Math.round((analyzed / total) * 100)}%. More moments may appear.</p>
+    <p role="status" className="text-muted">Still analyzing: {Math.round((analyzed / total) * 100)}%.</p>
   );
 
-  if (view.screen === "moment" && moment) {
-    const { index, step, browse } = view;
+  if (view.screen === "move") {
+    const { ply, step } = view;
+    const played = game.plies[ply];
+    const last = ply === total - 1;
     return (
       <Stage board={board} panel={
         <Panel
@@ -199,24 +221,34 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
               <button type="button" onClick={() => setView({ screen: "summary" })} aria-label="Back to summary" className="flex size-11 items-center justify-center">
                 <Icon name="back" />
               </button>
-              <h1 className="mr-11 flex-1 text-center text-[17px]">Key moment {index + 1} of {moments.length}</h1>
+              <h1 className="flex-1 text-[17px] wide:mr-11 wide:text-center">Move {moveNumber(played.fen)} of {moveNumber(game.plies[total - 1].fen)}</h1>
+              {/* On phones the card below starts under the buttons, so the verdict is repeated here. */}
+              <TypeBadge type={analysis.moves[ply].type} className="wide:hidden" />
             </>
           }
           foot={
             <>
-              <Button onClick={() => open(index - 1)} aria-label="Previous key moment" className="w-15 px-0"><Icon name="back" /></Button>
-              <Button variant="cta" size="xl" className="flex-1" onClick={() => open(index + 1)}>Next moment</Button>
+              <Button key="previous" onClick={() => open(ply - 1)} aria-label="Previous move" className="w-15 px-0"><Icon name="back" /></Button>
+              <Button key="next" variant="cta" size="xl" className="flex-1" disabled={!last && ply + 1 >= analyzed} onClick={() => open(ply + 1)}>
+                {last ? "Finish" : ply + 1 >= analyzed ? "Analyzing…" : "Next"}
+              </Button>
             </>
           }
         >
-          <MomentBody
-            moment={moment}
-            step={step}
-            browsing={browse !== null}
-            onShow={() => setView({ ...view, browse: null, step: browse !== null || !moment.line[step] ? 0 : step + 1 })}
-            graph={graph}
-          />
-          <MoveList plies={game.plies} types={analysis.moves.map((m) => m.type)} current={browse ?? moment.ply} onPick={(ply) => setView({ ...view, browse: ply, step: 0 })} />
+          {moment ? (
+            <MomentBody moment={moment} step={step} onShow={() => setView({ ...view, step: moment.line[step] ? step + 1 : 0 })} />
+          ) : (
+            <MoveBody
+              ply={played}
+              no={moveNumber(played.fen)}
+              result={analysis.moves[ply]}
+              player={played.color === side ? null : opponent.name}
+              before={wins[ply]}
+              after={wins[ply + 1]}
+            />
+          )}
+          {graph}
+          <MoveList plies={game.plies} types={analysis.moves.map((m) => m.type)} current={ply} onPick={open} />
           {progress}
         </Panel>
       } />
@@ -226,9 +258,7 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
   const clean = moments.length === 0;
   return (
     <Stage board={board} panel={
-      <Panel head={head} foot={clean
-        ? <a href="/games" className={cn(buttonVariants({ variant: "cta", size: "xl" }), "flex-1")}>Review another game</a>
-        : <Button variant="cta" size="xl" className="flex-1" onClick={() => open(0)}>Start review</Button>}
+      <Panel head={head} foot={<Button key="start" variant="cta" size="xl" className="flex-1" onClick={() => open(0)}>Start review</Button>}
       >
         <FishSays mood={clean ? "wow" : "calm"}>
           {clean ? (

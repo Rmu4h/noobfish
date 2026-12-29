@@ -20,8 +20,8 @@ const S = "var(--color-surface)";
 const stroke = { stroke: S, strokeWidth: 2.6, fill: "none", strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 /** NoobFish's own marks. Chess.com's classification glyphs must not be used. */
-export function MoveTypeIcon({ type, size = 24 }: { type: MoveType; size?: number }) {
-  const c = `var(--color-${type})`;
+export function MoveTypeIcon({ type, size = 24, color }: { type: MoveType; size?: number; color?: string }) {
+  const c = color ?? (type === "blunder" ? "var(--color-danger)" : `var(--color-${type})`);
   const shapes: Record<MoveType, React.ReactNode> = {
     brilliant: (
       <>
@@ -56,7 +56,7 @@ export function MoveTypeIcon({ type, size = 24 }: { type: MoveType; size?: numbe
     blunder: (
       <>
         <circle cx="12" cy="12" r="11" fill={c} />
-        <path d="M12 6v10M7.5 12l4.5 4.5 4.5-4.5" {...stroke} />
+        <path d="M12 6v10M7.5 12l4.5 4.5 4.5-4.5" {...stroke} stroke="#fff" />
       </>
     ),
   };

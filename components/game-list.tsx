@@ -15,7 +15,7 @@ const COLOR = { Won: "text-best", Lost: "text-blunder", Draw: "text-muted" };
 const PROBLEM: Record<string, string> = {
   "no-player": "We couldn’t find that player on Chess.com.",
   busy: "Chess.com is busy right now. Wait a minute and try again.",
-  offline: "We couldn’t reach Chess.com. Check your connection and try again.",
+  offline: "Chess.com didn’t answer. Check your connection, turn off your VPN if you use one, and try again.",
 };
 
 function dayOf(seconds: number): string {

@@ -3,7 +3,7 @@
 @AGENTS.md
 
 ## What it is
-Free review of Chess.com games that shows only the moments that mattered.
+Free review of Chess.com games: steps through every move and explains the ones that mattered.
 
 ## Stack
 Next.js (static export) + TypeScript + Tailwind. Hosted on Cloudflare as static files.

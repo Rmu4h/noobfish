@@ -46,3 +46,11 @@ test("counts every move once per player", () => {
     expect(accuracy).toBeLessThan(100);
   }
 });
+
+test("explains mistakes too, without counting them as key moments", () => {
+  const total = analysis.moves.filter((m) => m.type === "mistake").length;
+  expect(analysis.mistakes).toHaveLength(total);
+  expect(analysis.moments.some((m) => m.type === "mistake")).toBe(false);
+  for (const m of analysis.mistakes) expect(m.why).not.toBe("");
+  for (const m of analysis.moves) expect(m.better === null).toBe(m.type === "best" || m.type === "brilliant");
+});
