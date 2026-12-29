@@ -28,7 +28,10 @@ export default function Privacy() {
           block abuse.
         </p>
         <h2>Ads and analytics</h2>
-        <p>There are none right now. This page will change before that does.</p>
+        <p>
+          Cloudflare Web Analytics counts page views and measures loading speed. It does not use cookies or follow you
+          to other sites. There are no ads right now, and this page will change before that does.
+        </p>
         <p className="text-muted">Last updated: December 29, 2026</p>
       </article>
     </Page>
