@@ -3,5 +3,7 @@
   "name": "noobfish",
   "compatibility_date": "2026-12-01",
   // Static files only: no server code runs, so there is nothing to pay for or maintain.
-  "assets": { "directory": "./out", "not_found_handling": "404-page" }
+  "assets": { "directory": "./out", "not_found_handling": "404-page" },
+  // Cloudflare builds a preview of every other branch and needs this block, even empty.
+  "previews": {}
 }
