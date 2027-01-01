@@ -9,8 +9,8 @@ export function FishSays({ mood, size = 92, children }: { mood: Mood; size?: num
   return (
     <div className="flex items-center gap-3.5">
       <Fish mood={mood} width={size} />
-      <div className="relative min-w-0 flex-1 rounded-xl bg-white px-4 py-3.5 text-navy">
-        <span aria-hidden className="absolute top-1/2 -left-1.5 -mt-[7px] size-3.5 rotate-45 bg-white" />
+      <div className="relative min-w-0 flex-1 rounded-xl bg-soft px-4 py-3.5 text-ink">
+        <span aria-hidden className="absolute top-1/2 -left-1.5 -mt-[7px] size-3.5 rotate-45 bg-soft" />
         <div className="relative leading-[1.4]">{children}</div>
       </div>
     </div>

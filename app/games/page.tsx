@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function GamesPage() {
   return (
     <Page>
-      <h1 className="text-[34px] leading-[1.1] tracking-[-0.03em]">Pick a game to review</h1>
+      <h1 className="text-[clamp(32px,4vw,38px)] leading-[1.1] tracking-[-0.03em]">Pick a game to review</h1>
       <GameList />
     </Page>
   );

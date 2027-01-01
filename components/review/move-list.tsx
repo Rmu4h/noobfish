@@ -1,0 +1,100 @@
+import { Fragment, useEffect, useRef } from "react";
+import type { MoveResult } from "@/lib/analysis/analyze";
+import { moveNumber, type LineStep, type Ply } from "@/lib/chess/game";
+import { cn } from "@/lib/utils";
+import { MoveTypeIcon, TYPE_TEXT } from "../icons";
+import { MoveText } from "../move-text";
+import { isExplained } from "./move-details";
+import { TYPE_NAME } from "./win-graph";
+
+/** A move's number, read from the position after it. */
+const numberOf = (s: LineStep) => `${moveNumber(s.fen) - (s.color === "b" ? 1 : 0)}${s.color === "b" ? "..." : "."}`;
+
+function Line({ steps, step, label, onStep }: { steps: LineStep[]; step: number; label: string; onStep: (step: number) => void }) {
+  return (
+    <div role="group" aria-label={label} className="mt-0.5 mb-1.5 ml-3 flex flex-wrap items-center gap-x-[3px] gap-y-0.5 border-l-2 border-field py-0.5 pl-3">
+      {steps.map((s, i) => (
+        <button
+          key={i}
+          type="button"
+          onClick={() => onStep(i)}
+          aria-label={`${numberOf(s)} ${s.san}`}
+          aria-current={i === step || undefined}
+          className={cn("flex min-h-11 items-center gap-[3px] rounded-md px-1.5 font-semibold wide:min-h-8", i === step ? "bg-ink text-white" : "text-muted hover:bg-soft")}
+        >
+          {(s.color === "w" || i === 0) && <span className="font-medium">{numberOf(s)}</span>}
+          <MoveText san={s.san} color={s.color} size={18} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function MoveList({ plies, moves, current, line, step, lineLabel, onPick, onStep }: {
+  plies: Ply[];
+  /** Results so far; moves without one cannot be opened yet. */
+  moves: MoveResult[];
+  current: number;
+  /** The line being shown under the current move. */
+  line: LineStep[] | null;
+  step: number;
+  lineLabel: string;
+  onPick: (ply: number) => void;
+  onStep: (step: number) => void;
+}) {
+  const list = useRef<HTMLDivElement>(null);
+  // Follow the current move inside the list without scrolling the page.
+  useEffect(() => {
+    const box = list.current;
+    const item = box?.querySelector<HTMLElement>("[aria-current]");
+    if (box && item) box.scrollTop = item.offsetTop - box.clientHeight / 2 + item.clientHeight / 2;
+  }, [current, line, step]);
+
+  const rows: { no: number; w?: number; b?: number }[] = [];
+  plies.forEach((p, i) => {
+    if (p.color === "w" || !rows.length) rows.push({ no: moveNumber(p.fen) });
+    rows[rows.length - 1][p.color] = i;
+  });
+
+  const cell = (i: number | undefined) => {
+    if (i === undefined) return <span />;
+    const { san, color } = plies[i];
+    const type = moves[i]?.type;
+    const marked = type && isExplained(type);
+    return (
+      <button
+        type="button"
+        disabled={!type}
+        onClick={() => onPick(i)}
+        aria-current={(i === current && !line) || undefined}
+        aria-label={`Move ${moveNumber(plies[i].fen)}, ${san}${marked ? `, ${TYPE_NAME[type]}` : ""}`}
+        className={cn(
+          "flex min-h-11 items-center gap-[5px] rounded-[7px] pr-0.5 pl-1 text-left font-semibold whitespace-nowrap enabled:hover:bg-soft disabled:opacity-50 wide:min-h-[33px]",
+          marked && TYPE_TEXT[type],
+          i === current && "bg-soft",
+          i === current && !line && "ring-2 ring-current ring-inset",
+        )}
+      >
+        {marked ? <MoveTypeIcon type={type} size={18} /> : <span className="w-4.5 flex-none" />}
+        <MoveText san={san} color={color} />
+      </button>
+    );
+  };
+
+  return (
+    <div className="relative h-59 flex-none border-t border-line wide:h-auto wide:min-h-50 wide:flex-[1_1_200px]">
+      <div ref={list} role="group" aria-label="All moves" className="absolute inset-x-0 top-1.5 bottom-0 overflow-y-auto">
+        {rows.map((r) => (
+          <Fragment key={r.no}>
+            <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)] items-center">
+              <span className="pl-1 text-sm text-muted">{r.no}.</span>
+              {cell(r.w)}
+              {cell(r.b)}
+            </div>
+            {line && (r.w === current || r.b === current) && <Line steps={line} step={step} label={lineLabel} onStep={onStep} />}
+          </Fragment>
+        ))}
+      </div>
+    </div>
+  );
+}

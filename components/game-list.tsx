@@ -91,7 +91,7 @@ export function GameList() {
       )}
       {found && found.games.length > 0 && (
         <>
-          <ul className="overflow-hidden rounded-xl bg-surface">
+          <ul className="overflow-hidden rounded-[14px] border border-edge bg-white">
             {found.games.slice(0, visible).map((g) => {
               const side = sideOf(g, found.name);
               const [me, opponent] = side === "w" ? [g.white, g.black] : [g.black, g.white];
@@ -99,7 +99,7 @@ export function GameList() {
               return (
                 <li key={g.kind + g.id} className="border-line not-first:border-t">
                   {/* A full page load; the game is saved first so it opens at once. */}
-                  <a href={gamePath(g, found.name)} onPointerDown={() => saveGame(g)} className="flex min-h-[70px] items-center gap-3.5 px-4 py-3 text-ink no-underline hover:bg-raise">
+                  <a href={gamePath(g, found.name)} onPointerDown={() => saveGame(g)} className="flex min-h-[70px] items-center gap-3.5 px-4 py-3 text-ink no-underline hover:bg-soft">
                     <span className={cn("w-12 flex-none font-bold", COLOR[outcome])}>{outcome}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">vs {opponent.name} ({opponent.rating})</span>
@@ -107,7 +107,7 @@ export function GameList() {
                         {describeTime(g.timeControl)} · {countMoves(g.pgn)} moves · {dayOf(g.endTime)}
                       </span>
                     </span>
-                    <span className="font-semibold text-gold">Review</span>
+                    <span className="font-bold underline">Review</span>
                   </a>
                 </li>
               );

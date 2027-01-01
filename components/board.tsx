@@ -1,8 +1,8 @@
 import type { Color } from "chess.js";
 
-export type BoardArrow = { uci: string; kind: "played" | "best" | "alt" };
+export type BoardArrow = { uci: string; color: string; dashed?: boolean };
 
-const ARROW = { played: "#D62839", best: "#12804A", alt: "#2463EB" };
+export const ARROW = { best: "#12804A", alt: "#2463EB" };
 const FILES = "abcdefgh";
 
 function pieces(fen: string) {
@@ -72,13 +72,12 @@ export function Board({ fen, side = "w", arrows = [], marks = [], label }: {
         })}
         {arrows.map((a) => {
           const { line, head } = arrowShape(xy(a.uci.slice(0, 2)), xy(a.uci.slice(2, 4)));
-          const color = ARROW[a.kind];
           return (
-            <g key={a.kind} fill="none">
+            <g key={a.uci} fill="none">
               <path d={line} stroke="#fff" strokeWidth="25" />
-              <path d={head} fill={color} stroke="#fff" strokeWidth="8" strokeLinejoin="round" paintOrder="stroke" />
-              <path d={line} stroke={color} strokeWidth="17" strokeDasharray={a.kind === "played" ? "26 12" : undefined} />
-              <path d={head} fill={color} />
+              <path d={head} fill={a.color} stroke="#fff" strokeWidth="8" strokeLinejoin="round" paintOrder="stroke" />
+              <path d={line} stroke={a.color} strokeWidth="17" strokeDasharray={a.dashed ? "26 12" : undefined} />
+              <path d={head} fill={a.color} />
             </g>
           );
         })}
@@ -96,7 +95,7 @@ export function BoardWithBar({ win, ...board }: React.ComponentProps<typeof Boar
       <div
         role="img"
         aria-label={`Winning chances: ${Math.round(win)}%`}
-        className="flex w-3.5 flex-none flex-col justify-end overflow-hidden rounded-[5px] wide:w-6.5"
+        className="flex w-3 flex-none flex-col justify-end overflow-hidden rounded-[5px] border border-edge wide:w-6"
         style={{ background: top }}
       >
         <div className="transition-[height] duration-250" style={{ height: `${win}%`, background: bottom }} />

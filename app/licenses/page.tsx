@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/licenses" },
 };
 
-const link = "text-link underline hover:text-ink";
+const link = "underline hover:decoration-2";
 
 export default function Licenses() {
   return (
@@ -27,7 +27,7 @@ export default function Licenses() {
         <p>
           Piece shapes by Colin M.L. Burnett (Cburnett), recolored for NoobFish and used under the BSD 3-Clause License:
         </p>
-        <pre className="rounded-xl bg-surface p-4 text-sm whitespace-pre-wrap">{BSD}</pre>
+        <pre className="rounded-xl bg-soft p-4 text-sm whitespace-pre-wrap">{BSD}</pre>
         <h2>Libraries and font</h2>
         <p>
           <a className={link} href="https://github.com/jhlywa/chess.js">chess.js</a> (BSD 2-Clause),{" "}

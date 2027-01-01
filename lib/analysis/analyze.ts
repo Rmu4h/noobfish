@@ -5,7 +5,22 @@ import type { Engine, EngineLine, SearchOptions } from "./engine";
 import { explainBrilliant, explainMistake } from "./explain";
 import { classify, isKeyType, moveAccuracy, RULES, type KeyType, type MoveType } from "./rules";
 
-export type Suggestion = { san: string; uci: string; win: number };
+export type Suggestion = {
+  san: string;
+  uci: string;
+  /** Winning chances of the player to move. */
+  win: number;
+  /** The moves the engine expects, starting with this one. */
+  line: LineStep[];
+};
+
+/** How many moves of an engine line are kept to step through. */
+const LINE_MOVES = 6;
+
+function suggest(fen: string, line: EngineLine | undefined): Suggestion | null {
+  const steps = line ? playLine(fen, line.moves.slice(0, LINE_MOVES)) : [];
+  return line && steps.length ? { san: steps[0].san, uci: steps[0].uci, win: line.win, line: steps } : null;
+}
 
 export type KeyMoment = {
   /** Index of the move in the game. */
@@ -32,7 +47,7 @@ export type MoveResult = {
   type: MoveType;
   accuracy: number;
   /** The engine's choice when the player picked another move. */
-  better: string | null;
+  best: Suggestion | null;
 };
 
 export type Analysis = {
@@ -115,14 +130,10 @@ export async function analyzeGame(
         verdict = { ...verdict, type: verdict.isBest ? "best" : "good" };
     }
     const { type, winBefore, winAfter, isBest, accept } = verdict;
+    const best = isBest ? null : suggest(plies[i].fen, lines[i][0]);
     if (isKeyType(type) || type === "mistake") {
       const ply = plies[i];
       const [first, second] = lines[i];
-      const suggest = (l: EngineLine | undefined): Suggestion | null => {
-        const step = l && playLine(ply.fen, l.moves.slice(0, 1))[0];
-        return step ? { san: step.san, uci: step.uci, win: l.win } : null;
-      };
-      const best = isBest ? null : suggest(first);
       // The runner-up is the played move itself when the player found the best one.
       const close = !!second && first.win - second.win <= RULES.alternative;
       let explanation;
@@ -155,7 +166,7 @@ export async function analyzeGame(
         before: winBefore,
         after: winAfter,
         best,
-        alt: best && close && second.moves[0] !== ply.uci ? suggest(second) : null,
+        alt: best && close && second.moves[0] !== ply.uci ? suggest(ply.fen, second) : null,
         // Mistakes only get the one-line scan, which says nothing about other moves.
         only: type !== "mistake" && !close,
         why: explanation.why,
@@ -165,7 +176,7 @@ export async function analyzeGame(
     moves.push({
       type,
       accuracy: moveAccuracy(isBest ? 0 : Math.max(0, winBefore - winAfter)),
-      better: isBest ? null : (playLine(plies[i].fen, lines[i][0]?.moves.slice(0, 1) ?? [])[0]?.san ?? null),
+      best,
     });
     onProgress({ wins: wins.slice(0, i + 2), moves: [...moves], moments: [...moments], mistakes: [...mistakes], done: false });
   }
