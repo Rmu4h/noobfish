@@ -2,9 +2,11 @@
 
 import type { Color } from "chess.js";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import type { Mark } from "@/lib/analysis/rules";
 import { playback, soundOf, track, type Tracked } from "@/lib/chess/motion";
 import { playMove } from "@/lib/sound";
 import { cn } from "@/lib/utils";
+import { MoveTypeIcon } from "./icons";
 
 /** Color of the arrows a visitor draws, chosen by the site owner. */
 const DRAWN = "rgba(255, 170, 0, 0.65)";
@@ -117,6 +119,8 @@ type BoardProps = {
   /** Squares to highlight, usually the last move. */
   marks?: string[];
   markColor?: string;
+  /** Mark of the last move, shown on the corner of the square it went to. */
+  badge?: Mark | null;
   label: string;
   /** Positions in the order they are played, to animate the moves between them. */
   order?: string[];
@@ -127,7 +131,7 @@ type BoardProps = {
 /** Turning the board around is not a move, so each side gets its own board. */
 export const Board = (props: BoardProps) => <SideBoard key={props.side ?? "w"} {...props} />;
 
-function SideBoard({ fen, side = "w", arrows = [], marks = [], markColor = "#FFC42E", label, order = [], sound = false }: BoardProps) {
+function SideBoard({ fen, side = "w", arrows = [], marks = [], markColor = "#FFC42E", badge, label, order = [], sound = false }: BoardProps) {
   const { shown, settled } = usePlayback(fen, order);
   const [tracked, setTracked] = useState(() => track(null, shown));
   const drawing = useDrawing(fen, side);
@@ -145,6 +149,11 @@ function SideBoard({ fen, side = "w", arrows = [], marks = [], markColor = "#FFC
   const place = (square: string) => {
     const [x, y] = xy(square);
     return { transform: `translate(${x}%, ${y}%)` };
+  };
+  // On the corner of the square, but never past the edge of the board.
+  const corner = (square: string) => {
+    const [x, y] = xy(square);
+    return { left: `${Math.min(x + 94, 777) / 8}%`, top: `${Math.max(y + 6, 23) / 8}%` };
   };
   return (
     <div role="img" aria-label={label} {...drawing.handlers} className="relative isolate aspect-square overflow-hidden bg-[#b98b57]">
@@ -186,6 +195,11 @@ function SideBoard({ fen, side = "w", arrows = [], marks = [], markColor = "#FFC
             );
           })}
         </svg>
+      )}
+      {settled && badge && marks[1] && (
+        <div key={`badge ${fen}`} className="badge absolute z-3 flex size-[4.6%] max-wide:size-[5.6%] -translate-1/2 items-center justify-center rounded-full bg-white p-[0.45%] shadow-[0_1px_3px_rgb(20_33_61/0.45)] [&>svg]:size-full" style={corner(marks[1])}>
+          <MoveTypeIcon type={badge} />
+        </div>
       )}
       {drawing.arrows.length > 0 && (
         <svg viewBox="0 0 800 800" aria-hidden className="drawn absolute inset-0 z-4 size-full">

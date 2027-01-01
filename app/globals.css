@@ -108,6 +108,9 @@
   .arrows {
     animation: appear 0.2s 0.15s backwards;
   }
+  .badge {
+    animation: appear 0.15s;
+  }
 }
 @keyframes taken {
   0%,

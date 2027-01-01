@@ -4,7 +4,7 @@ import type { Color } from "chess.js";
 import { useEffect, useMemo, useState } from "react";
 import { analyzeGame, type Analysis } from "@/lib/analysis/analyze";
 import { startBrowserEngine } from "@/lib/analysis/engine";
-import { markOf } from "@/lib/analysis/rules";
+import { markOf, type Mark } from "@/lib/analysis/rules";
 import { lastBookMoves } from "@/lib/chess/book";
 import { moveTimes } from "@/lib/chess/clock";
 import { moveNumber, type LineStep, type ParsedGame } from "@/lib/chess/game";
@@ -207,6 +207,7 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
   let win = wins[0] ?? 50;
   let marks: string[] = [];
   let markColor: string | undefined;
+  let badge: Mark | null = null;
   let arrows: BoardArrow[] = [];
   let label = "Starting position";
   const showPly = (i: number) => {
@@ -221,15 +222,16 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
     if (line && shown) {
       fen = shown.fen;
       marks = squares(shown.uci);
+      // Only the better move itself was rated, not the moves that follow it.
+      if (view.step === 0 && view.line !== "why") badge = view.line === "best" ? "best" : "good";
       label = `Position after ${shown.san}`;
       // A line starts either before the played move or after it.
       win = view.line === "alt" && moment?.alt ? mine(moment.alt.win) : line[0].color === played.color ? before : after;
     } else {
       showPly(ply);
-      if (markOf(result.type, lastBook.includes(ply)) === "book") markColor = "var(--color-book)";
+      badge = markOf(result.type, lastBook.includes(ply));
       if (moment) {
         win = after;
-        markColor = `var(--color-${moment.type})`;
         // The better moves start from the squares before the played one.
         arrows = [
           ...(moment.alt ? [{ uci: moment.alt.uci, color: ARROW.alt }] : []),
@@ -237,6 +239,7 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
         ];
       }
     }
+    if (badge) markColor = `var(--color-${badge})`;
   } else if (waiting && analyzed) showPly(analyzed - 1);
   else if (analysis.done && !moments.length && total) showPly(total - 1);
 
@@ -249,7 +252,7 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
   const board = (
     <>
       <PlayerRow player={opponent} color={side === "w" ? "b" : "w"} />
-      <BoardWithBar fen={fen} side={side} marks={marks} markColor={markColor} arrows={arrows} label={label} win={win} order={order} sound={sound && onMoves} stays={onMoves} />
+      <BoardWithBar fen={fen} side={side} marks={marks} markColor={markColor} badge={badge} arrows={arrows} label={label} win={win} order={order} sound={sound && onMoves} stays={onMoves} />
       <PlayerRow player={me} color={side} />
     </>
   );
