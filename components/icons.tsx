@@ -1,4 +1,4 @@
-import type { MoveType } from "@/lib/analysis/rules";
+import type { Mark } from "@/lib/analysis/rules";
 
 const LINES = {
   review: "M12 5v14M5 12h14",
@@ -22,11 +22,11 @@ const S = "#fff";
 const stroke = { stroke: S, strokeWidth: 2.6, fill: "none", strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 /** Text color of each move type. Icons take the color of their text. */
-export const TYPE_TEXT: Record<MoveType, string> = {
-  brilliant: "text-brilliant", best: "text-best", good: "text-good", mistake: "text-mistake", missed: "text-missed", blunder: "text-blunder",
+export const TYPE_TEXT: Record<Mark, string> = {
+  brilliant: "text-brilliant", best: "text-best", good: "text-good", book: "text-book", mistake: "text-mistake", missed: "text-missed", blunder: "text-blunder",
 };
 
-const MARKS: Record<MoveType, React.ReactNode> = {
+const MARKS: Record<Mark, React.ReactNode> = {
   brilliant: (
     <>
       <path d="M6.5 3h11L23 9.5 12 22 1 9.5Z" fill="currentColor" />
@@ -43,6 +43,12 @@ const MARKS: Record<MoveType, React.ReactNode> = {
     <>
       <rect x="2" y="2" width="20" height="20" rx="6" fill="currentColor" />
       <path d="M12 7.5v9M7.5 12h9" {...stroke} />
+    </>
+  ),
+  book: (
+    <>
+      <path d="M4 3.5A2.5 2.5 0 0 1 6.5 1h11A2.5 2.5 0 0 1 20 3.5V23l-8-5.5L4 23Z" fill="currentColor" />
+      <path d="M8.5 6.5h7M8.5 11h7" {...stroke} />
     </>
   ),
   mistake: (
@@ -66,7 +72,7 @@ const MARKS: Record<MoveType, React.ReactNode> = {
 };
 
 /** NoobFish's own marks. Chess.com's classification glyphs must not be used. */
-export function MoveTypeIcon({ type, size = 24 }: { type: MoveType; size?: number }) {
+export function MoveTypeIcon({ type, size = 24 }: { type: Mark; size?: number }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden className={`block flex-none ${TYPE_TEXT[type]}`}>
       {MARKS[type]}

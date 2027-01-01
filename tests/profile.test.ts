@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { Analysis } from "@/lib/analysis/analyze";
 import { clockUse, estimateRating, gradeOf, skills } from "@/lib/analysis/profile";
 import type { MoveType } from "@/lib/analysis/rules";
-import { readClocks, showClock, startingTime } from "@/lib/chess/clock";
+import { readClocks, showTime, startingTime } from "@/lib/chess/clock";
 import { parsePgn } from "@/lib/chess/game";
 
 const PGN = "1. e4 {[%clk 0:03:00]} 1... e5 {[%clk 0:02:59.1]} 2. Nf3 {[%clk 0:02:50]} 2... Nc6 {[%clk 0:02:40]} 3. Bb5 {[%clk 0:00:15]} 3... a6 {[%clk 0:02:30]} 4. Bxc6 {[%clk 0:00:09.9]} 4... dxc6 {[%clk 0:02:20]} *";
@@ -19,7 +19,7 @@ test("reads clocks and time controls", () => {
   expect(startingTime("180+2")).toEqual({ base: 180, increment: 2 });
   expect(startingTime("600")).toEqual({ base: 600, increment: 0 });
   expect(startingTime("1/86400")).toBeNull();
-  expect([showClock(9.9), showClock(150), showClock(3725)]).toEqual(["0:09", "2:30", "1:02:05"]);
+  expect([showTime(3.14), showTime(9.97), showTime(59.6), showTime(150)]).toEqual(["3.1s", "10s", "1:00", "2:30"]);
 });
 
 test("averages each skill and stays silent without enough moves", () => {
@@ -29,10 +29,10 @@ test("averages each skill and stays silent without enough moves", () => {
 });
 
 test("counts serious errors made in time trouble", () => {
-  const o = { analysis, plies, clocks: readClocks(PGN, plies)!, base: 180, lostOnTime: false };
-  expect(clockUse({ ...o, color: "w" })).toEqual({ left: 9.9, rushed: 2, grade: "shaky" });
-  expect(clockUse({ ...o, color: "b" })).toEqual({ left: 140, rushed: 0, grade: "great" });
-  expect(clockUse({ ...o, color: "w", lostOnTime: true })).toMatchObject({ left: 0, grade: "weak" });
+  const o = { analysis, plies, clocks: readClocks(PGN, plies)!, base: 180, increment: 2, lostOnTime: false };
+  expect(clockUse({ ...o, color: "w" })).toEqual({ perMove: (180 + 8 - 9.9) / 4, rushed: 2, grade: "shaky" });
+  expect(clockUse({ ...o, color: "b" })).toEqual({ perMove: 12, rushed: 0, grade: "great" });
+  expect(clockUse({ ...o, color: "w", lostOnTime: true })).toMatchObject({ grade: "weak" });
 });
 
 test("better play never lowers the estimated rating or the grade", () => {

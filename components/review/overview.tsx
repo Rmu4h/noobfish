@@ -3,7 +3,8 @@ import { useMemo } from "react";
 import { summarize, type Analysis, type KeyMoment } from "@/lib/analysis/analyze";
 import { clockUse, estimateRating, gradeOf, skills, type Grade, type Skill } from "@/lib/analysis/profile";
 import { MOVE_TYPES, type MoveType } from "@/lib/analysis/rules";
-import { readClocks, showClock, startingTime } from "@/lib/chess/clock";
+import type { bookMoves } from "@/lib/chess/book";
+import { readClocks, showTime, startingTime } from "@/lib/chess/clock";
 import { notate, type ParsedGame } from "@/lib/chess/game";
 import type { GameRecord, Outcome } from "@/lib/chesscom/api";
 import { cn } from "@/lib/utils";
@@ -114,7 +115,13 @@ function GradeCell({ grade, children }: { grade: Grade | null; children?: React.
 const heading = "text-left font-medium";
 
 /** Everything that is measured for both players, side by side. */
-export function Comparison({ analysis, record, game, side }: { analysis: Analysis; record: GameRecord; game: ParsedGame; side: Color }) {
+export function Comparison({ analysis, record, game, book, side }: {
+  analysis: Analysis;
+  record: GameRecord;
+  game: ParsedGame;
+  book: ReturnType<typeof bookMoves>;
+  side: Color;
+}) {
   const { plies } = game;
   const time = startingTime(record.timeControl);
   const clocks = useMemo(() => readClocks(record.pgn, game.plies), [record.pgn, game.plies]);
@@ -128,7 +135,7 @@ export function Comparison({ analysis, record, game, side }: { analysis: Analysi
       counts,
       rating: accuracy === null ? null : estimateRating(accuracy, moves, pair),
       skills: skills(analysis, plies, color as Color),
-      clock: time && clocks && clockUse({ analysis, plies, color: color as Color, clocks, base: time.base, lostOnTime: player.result === "timeout" }),
+      clock: time && clocks && clockUse({ analysis, plies, color: color as Color, clocks, ...time, lostOnTime: player.result === "timeout" }),
     };
   });
   const opponent = side === "w" ? record.black.name : record.white.name;
@@ -161,6 +168,15 @@ export function Comparison({ analysis, record, game, side }: { analysis: Analysi
               {columns.map((c, i) => <td key={c.color} className={cn(number, i > 0 && "text-muted")}>{c.counts[t]}</td>)}
             </tr>
           ))}
+          <tr className="h-[30px]">
+            <th scope="row" className={heading}>
+              <span className="flex items-center gap-3">
+                <MoveTypeIcon type="book" size={22} />
+                Book moves
+              </span>
+            </th>
+            {columns.map((c, i) => <td key={c.color} className={cn(number, i > 0 && "text-muted")}>{book[c.color as Color].count}</td>)}
+          </tr>
         </tbody>
         <tbody>
           <tr aria-hidden><td colSpan={3} className="h-2.5" /></tr>
@@ -191,9 +207,9 @@ export function Comparison({ analysis, record, game, side }: { analysis: Analysi
           ))}
           {columns[0].clock && (
             <tr className="h-[34px]">
-              <th scope="row" className={heading}>Time</th>
+              <th scope="row" className={heading}>Time per move</th>
               {columns.map((c) => (
-                <GradeCell key={c.color} grade={c.clock ? c.clock.grade : null}>{c.clock && showClock(c.clock.left)}</GradeCell>
+                <GradeCell key={c.color} grade={c.clock ? c.clock.grade : null}>{c.clock && showTime(c.clock.perMove)}</GradeCell>
               ))}
             </tr>
           )}
@@ -202,12 +218,13 @@ export function Comparison({ analysis, record, game, side }: { analysis: Analysi
       <details className="group flex-none text-[15px]">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-semibold underline hover:decoration-2">How is this counted?</summary>
         <dl className="flex flex-col gap-1.5 pb-1 text-muted [&_dt]:inline [&_dt]:font-semibold [&_dt]:text-ink [&_dd]:inline">
+          <div><dt>Book moves: </dt><dd>moves that reach a position from a named opening. They also count as one of the types above. Only the last one of each player is marked in the list.</dd></div>
           <div><dt>Played like: </dt><dd>how accurate the moves were next to games of rated players, mixed with both ratings. One game is a small sample.</dd></div>
           <div><dt>Opening: </dt><dd>accuracy in the first 10 moves.</dd></div>
           <div><dt>Tactics: </dt><dd>accuracy where a capture, check or promotion was played or was best.</dd></div>
           <div><dt>Strategy: </dt><dd>accuracy in all other moves after the opening.</dd></div>
           <div><dt>Endgame: </dt><dd>accuracy once six or fewer pieces are left, not counting kings and pawns.</dd></div>
-          {columns[0].clock && <div><dt>Time: </dt><dd>the clock at the end. The mark drops with every serious error made on the last 10% of the starting time.</dd></div>}
+          {columns[0].clock && <div><dt>Time per move: </dt><dd>the average from the game’s clock. The mark drops with every serious error made on the last 10% of the starting time, and after a loss on time.</dd></div>}
         </dl>
       </details>
     </>

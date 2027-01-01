@@ -4,6 +4,8 @@ import type { Color } from "chess.js";
 import { useEffect, useMemo, useState } from "react";
 import { analyzeGame, type Analysis } from "@/lib/analysis/analyze";
 import { startBrowserEngine } from "@/lib/analysis/engine";
+import { markOf } from "@/lib/analysis/rules";
+import { bookMoves } from "@/lib/chess/book";
 import { moveNumber, type LineStep, type ParsedGame } from "@/lib/chess/game";
 import { outcomeOf, type GameRecord, type Player } from "@/lib/chesscom/api";
 import { loadReview, rememberedName, rememberName, saveReview } from "@/lib/store";
@@ -122,6 +124,9 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
   const [view, setView] = useState<View>({ tab: "overview", ply: 0, line: null, step: 0 });
   const [early, setEarly] = useState(false);
 
+  const book = useMemo(() => bookMoves(game), [game]);
+  const lastBook = [book.w.last, book.b.last];
+
   const { ply } = view;
   const total = game.plies.length;
   const analyzed = analysis.moves.length;
@@ -211,6 +216,7 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
       win = view.line === "alt" && moment?.alt ? mine(moment.alt.win) : line[0].color === played.color ? before : after;
     } else {
       showPly(ply);
+      if (markOf(result.type, lastBook.includes(ply)) === "book") markColor = "var(--color-book)";
       if (moment) {
         win = after;
         markColor = `var(--color-${moment.type})`;
@@ -316,6 +322,7 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
             <MoveDetails
               ply={played}
               result={result}
+              lastBook={lastBook.includes(ply)}
               moment={moment}
               opponent={played.color === side ? null : opponent.name}
               before={before}
@@ -328,6 +335,7 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
             <MoveList
               plies={game.plies}
               moves={analysis.moves}
+              book={lastBook}
               current={ply}
               line={line}
               step={view.step}
@@ -350,7 +358,7 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
           <WinGraph wins={wins} total={total} moments={moments} onPick={open} />
           <AccuracyCard analysis={analysis} plies={game.plies} side={side} me={me.name} opponent={opponent.name} />
           <KeyMomentCard moments={moments} onPick={open} />
-          <Comparison analysis={analysis} record={record} game={game} side={side} />
+          <Comparison analysis={analysis} record={record} game={game} book={book} side={side} />
           {progress}
           <button type="button" className="mt-auto min-h-11 flex-none underline hover:decoration-2" onClick={switchSide}>
             Review as {opponent.name} instead

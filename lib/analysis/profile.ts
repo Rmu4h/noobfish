@@ -54,20 +54,22 @@ const SERIOUS = new Set(["mistake", "missed", "blunder"]);
 /** Below this share of the starting time a player is in time trouble. */
 const LOW_CLOCK = 0.1;
 
-/** How a player used the clock: what was left, and how many serious errors came with little time. */
+/** How a player used the clock: the average time per move, and how many serious errors came with little time. */
 export function clockUse(o: {
   analysis: Analysis;
   plies: ParsedGame["plies"];
   color: Color;
   clocks: number[];
   base: number;
+  increment: number;
   lostOnTime: boolean;
-}): { left: number; rushed: number; grade: Grade } | null {
+}): { perMove: number; rushed: number; grade: Grade } | null {
   const own = o.plies.flatMap((p, i) => (p.color === o.color && i < o.analysis.moves.length ? [i] : []));
   if (own.length < MIN_MOVES) return null;
   const rushed = own.filter((i) => o.clocks[i] < o.base * LOW_CLOCK && SERIOUS.has(o.analysis.moves[i].type)).length;
   const grade = o.lostOnTime || rushed > 2 ? "weak" : rushed === 2 ? "shaky" : rushed === 1 ? "good" : "great";
-  return { left: o.lostOnTime ? 0 : o.clocks[own[own.length - 1]], rushed, grade };
+  const spent = o.base + o.increment * own.length - o.clocks[own[own.length - 1]];
+  return { perMove: Math.max(0, spent / own.length), rushed, grade };
 }
 
 /**

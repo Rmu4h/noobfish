@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useRef } from "react";
 import type { MoveResult } from "@/lib/analysis/analyze";
+import { markOf } from "@/lib/analysis/rules";
 import { moveNumber, type LineStep, type Ply } from "@/lib/chess/game";
 import { cn } from "@/lib/utils";
 import { MoveTypeIcon, TYPE_TEXT } from "../icons";
 import { MoveText } from "../move-text";
-import { isExplained } from "./move-details";
+import { isMarked } from "./move-details";
 import { TYPE_NAME } from "./win-graph";
 
 /** A move's number, read from the position after it. */
@@ -30,10 +31,12 @@ function Line({ steps, step, label, onStep }: { steps: LineStep[]; step: number;
   );
 }
 
-export function MoveList({ plies, moves, current, line, step, lineLabel, onPick, onStep }: {
+export function MoveList({ plies, moves, book, current, line, step, lineLabel, onPick, onStep }: {
   plies: Ply[];
   /** Results so far; moves without one cannot be opened yet. */
   moves: MoveResult[];
+  /** The last book move of each player. */
+  book: (number | null)[];
   current: number;
   /** The line being shown under the current move. */
   line: LineStep[] | null;
@@ -59,8 +62,8 @@ export function MoveList({ plies, moves, current, line, step, lineLabel, onPick,
   const cell = (i: number | undefined) => {
     if (i === undefined) return <span />;
     const { san, color } = plies[i];
-    const type = moves[i]?.type;
-    const marked = type && isExplained(type);
+    const type = moves[i] && markOf(moves[i].type, book.includes(i));
+    const marked = type && isMarked(type);
     return (
       <button
         type="button"
