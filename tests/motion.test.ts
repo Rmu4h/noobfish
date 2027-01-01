@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { parsePgn } from "@/lib/chess/game";
-import { playback, readPieces, track, type Tracked } from "@/lib/chess/motion";
+import { playback, readPieces, soundOf, track, type Tracked } from "@/lib/chess/motion";
 import { SAMPLE_PGN } from "./helpers";
 
 const at = (t: Tracked, square: string) => t.pieces.find((p) => p.square === square)!;
@@ -36,4 +36,20 @@ test("plays up to two moves one by one and jumps further at once", () => {
   expect(playback(order, "c", "a")).toEqual(["b", "a"]);
   expect(playback(order, "a", "d")).toEqual(["d"]);
   expect(playback(order, "x", "d")).toEqual(["d"]);
+});
+
+test("the sound fits the move, and steps back sound plain", () => {
+  const { fens, plies } = parsePgn(SAMPLE_PGN);
+  let t = track(null, fens[0]);
+  plies.forEach(({ san }, i) => {
+    const next = track(t, fens[i + 1]);
+    const expected = /[+#]/.test(san) ? "check" : san.includes("x") ? "capture" : san.startsWith("O-O") ? "castle" : "move";
+    expect(soundOf(fens, fens[i], next), san).toBe(expected);
+    expect(soundOf(fens, fens[i + 1], track(next, fens[i])), `back from ${san}`).toBe("move");
+    t = next;
+  });
+  expect(soundOf(fens, fens[0], track(null, fens.at(-1)!))).toBe("move");
+  // A better line starts by taking the move back, here to a position in check.
+  const i = plies.findIndex(({ san }) => san === "Kh8");
+  expect(soundOf([fens[i + 1], fens[i]], fens[i + 1], track(track(null, fens[i + 1]), fens[i]))).toBe("move");
 });

@@ -28,6 +28,12 @@ export default function Licenses() {
           Piece shapes by Colin M.L. Burnett (Cburnett), recolored for NoobFish and used under the BSD 3-Clause License:
         </p>
         <pre className="rounded-xl bg-soft p-4 text-sm whitespace-pre-wrap">{BSD}</pre>
+        <h2>Move sounds</h2>
+        <p>
+          Made from{" "}
+          <a className={link} href="https://freesound.org/people/JJTaynos/sounds/733927/">a recording of chess pieces</a> by
+          JJTaynos on Freesound, which is in the public domain (CC0).
+        </p>
         <h2>Openings</h2>
         <p>
           Book moves come from the <a className={link} href="https://github.com/lichess-org/chess-openings">chess-openings</a>{" "}
