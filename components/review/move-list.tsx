@@ -20,10 +20,11 @@ function Line({ steps, step, label, onStep }: { steps: LineStep[]; step: number;
           onClick={() => onStep(i)}
           aria-label={`${numberOf(s)} ${s.san}`}
           aria-current={i === step || undefined}
-          className={cn("flex min-h-11 items-center gap-[3px] rounded-md px-1.5 font-semibold wide:min-h-8", i === step ? "bg-ink text-white" : "text-muted hover:bg-soft")}
+          data-next-move={i === step + 1 || undefined}
+          className={cn("flex min-h-11 items-center gap-[3px] rounded-md px-1.5 font-semibold wide:min-h-8", i === step ? "bg-ink text-white [--piece-lines:var(--color-ink)]" : "text-muted hover:bg-soft")}
         >
           {(s.color === "w" || i === 0) && <span className="font-medium">{numberOf(s)}</span>}
-          <MoveText san={s.san} color={s.color} size={18} />
+          <MoveText san={s.san} color={s.color} size={22} />
         </button>
       ))}
     </div>
@@ -67,10 +68,11 @@ export function MoveList({ plies, moves, current, line, step, lineLabel, onPick,
         disabled={!type}
         onClick={() => onPick(i)}
         aria-current={(i === current && !line) || undefined}
+        data-next-move={(i === current + 1 && !line) || undefined}
         aria-label={`Move ${moveNumber(plies[i].fen)}, ${san}${marked ? `, ${TYPE_NAME[type]}` : ""}`}
         className={cn(
           "flex min-h-11 items-center gap-[5px] rounded-[7px] pr-0.5 pl-1 text-left font-semibold whitespace-nowrap enabled:hover:bg-soft disabled:opacity-50 wide:min-h-[33px]",
-          marked && TYPE_TEXT[type],
+          marked && (type === "brilliant" ? "text-brilliant-text" : TYPE_TEXT[type]),
           i === current && "bg-soft",
           i === current && !line && "ring-2 ring-current ring-inset",
         )}

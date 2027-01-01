@@ -1,10 +1,10 @@
 import { cn } from "@/lib/utils";
 
-/** Board on the left, panel on the right; stacked on phones. */
+/** Board on the left, panel on the right. On phones they stack, and the board stays in view while the panel scrolls. */
 export function Stage({ board, panel }: { board: React.ReactNode; panel: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-2.5 wide:flex-row wide:items-stretch wide:gap-6">
-      <div className="flex min-w-0 flex-col gap-1 wide:flex-[0_1_700px]">{board}</div>
+    <div className="flex flex-col gap-1 wide:flex-row wide:items-stretch wide:gap-6">
+      <div className="contents min-w-0 flex-col gap-1 wide:flex wide:flex-[0_1_700px]">{board}</div>
       <div className="flex min-w-0 wide:flex-[1_1_440px]">{panel}</div>
     </div>
   );
@@ -12,9 +12,9 @@ export function Stage({ board, panel }: { board: React.ReactNode; panel: React.R
 
 const card = "rounded-[14px] border border-edge bg-white text-ink transition-[border-color] duration-350";
 
-export function Panel({ tabs, children, foot }: { tabs?: React.ReactNode; children: React.ReactNode; foot?: React.ReactNode }) {
+export function Panel({ tabs, children, foot, ...props }: React.ComponentProps<"section"> & { tabs?: React.ReactNode; foot?: React.ReactNode }) {
   return (
-    <section data-card className={cn(card, "flex w-full min-w-0 flex-col")}>
+    <section {...props} data-card className={cn(card, "flex w-full min-w-0 flex-col")}>
       {tabs}
       {children}
       {foot && (

@@ -12,6 +12,8 @@
   --color-gold: #ffc42e;
   /* Move types */
   --color-brilliant: #00b7be;
+  /* The same color for text, dark enough to read on white. */
+  --color-brilliant-text: #007a80;
   --color-best: #12743f;
   --color-good: #1f57d6;
   --color-mistake: #8a6100;
@@ -46,6 +48,12 @@
     --color-edge: transparent;
     --ring: #ffffff;
   }
+  /* An opponent's blunder is good news, so it only gets a tint. */
+  body[data-tone="opponent-blunder"] {
+    --color-page: #f9dcdf;
+    --color-on-muted: #14213d;
+    --color-edge: transparent;
+  }
   body[data-tone="brilliant"] {
     --color-page: var(--color-brilliant);
     --color-on-muted: #14213d;
@@ -71,6 +79,39 @@
     *,
     body {
       transition: none !important;
+      animation: none !important;
     }
+  }
+}
+
+@layer components {
+  .piece {
+    position: absolute;
+    inset: 0 auto auto 0;
+    z-index: 1;
+    width: 12.5%;
+    height: 12.5%;
+    transition: transform 0.22s ease-in-out;
+    user-select: none;
+  }
+  /* A captured piece stays until the other one arrives. */
+  .piece-taken {
+    z-index: 0;
+    opacity: 0;
+    animation: taken 0.22s;
+  }
+  .arrows {
+    animation: appear 0.2s 0.15s backwards;
+  }
+}
+@keyframes taken {
+  0%,
+  70% {
+    opacity: 1;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
   }
 }
