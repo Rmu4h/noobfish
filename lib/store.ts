@@ -50,3 +50,17 @@ export function rememberName(name: string) {
     localStorage.setItem(NAME_KEY, name);
   } catch {}
 }
+
+const SOUND_KEY = "noobfish.sound";
+export function soundIsOn(): boolean {
+  try {
+    return localStorage.getItem(SOUND_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+export function rememberSound(on: boolean) {
+  try {
+    localStorage.setItem(SOUND_KEY, on ? "on" : "off");
+  } catch {}
+}

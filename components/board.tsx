@@ -1,9 +1,10 @@
 "use client";
 
 import type { Color } from "chess.js";
-import { useEffect, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import type { Mark } from "@/lib/analysis/rules";
-import { playback, track } from "@/lib/chess/motion";
+import { playback, soundOf, track, type Tracked } from "@/lib/chess/motion";
+import { playMove } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { MoveTypeIcon } from "./icons";
 
@@ -101,6 +102,16 @@ function usePlayback(fen: string, order: string[]) {
   return { shown: queue[0], settled: !more };
 }
 
+/** Gives every shown move its sound. */
+function useMoveSound(now: Tracked, order: string[], on: boolean) {
+  const last = useRef(now.fen);
+  useEffect(() => {
+    const from = last.current;
+    last.current = now.fen;
+    if (on && from !== now.fen) playMove(soundOf(order, from, now));
+  }, [now, order, on]);
+}
+
 type BoardProps = {
   fen: string;
   side?: Color;
@@ -113,17 +124,20 @@ type BoardProps = {
   label: string;
   /** Positions in the order they are played, to animate the moves between them. */
   order?: string[];
+  /** Plays a sound with every move. */
+  sound?: boolean;
 };
 
 /** Turning the board around is not a move, so each side gets its own board. */
 export const Board = (props: BoardProps) => <SideBoard key={props.side ?? "w"} {...props} />;
 
-function SideBoard({ fen, side = "w", arrows = [], marks = [], markColor = "#FFC42E", badge, label, order = [] }: BoardProps) {
+function SideBoard({ fen, side = "w", arrows = [], marks = [], markColor = "#FFC42E", badge, label, order = [], sound = false }: BoardProps) {
   const { shown, settled } = usePlayback(fen, order);
   const [tracked, setTracked] = useState(() => track(null, shown));
   const drawing = useDrawing(fen, side);
   let now = tracked;
   if (tracked.fen !== shown) setTracked((now = track(tracked, shown)));
+  useMoveSound(now, order, sound);
 
   const xy = (square: string): [number, number] => {
     const f = FILES.indexOf(square[0]);

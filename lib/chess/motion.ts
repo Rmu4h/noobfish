@@ -1,3 +1,5 @@
+import { Chess } from "chess.js";
+
 export type TrackedPiece = { id: number; name: string; square: string; moved: boolean };
 export type Tracked = { fen: string; pieces: TrackedPiece[]; taken: TrackedPiece[]; nextId: number };
 
@@ -59,4 +61,23 @@ export function playback(order: string[], from: string, to: string): string[] {
   const b = order.indexOf(to);
   if (a < 0 || b < 0 || a === b || Math.abs(b - a) > MAX_STEPS) return [to];
   return b > a ? order.slice(a + 1, b + 1) : order.slice(b, a).reverse();
+}
+
+export type MoveSound = "move" | "capture" | "castle" | "check";
+
+/** Half-moves played up to a position. */
+const halfMoves = (fen: string) => {
+  const [, turn, , , , number] = fen.split(" ");
+  return Number(number) * 2 + (turn === "b" ? 1 : 0);
+};
+
+/** Which sound goes with the change from one shown position to the next. */
+export function soundOf(order: string[], from: string, to: Tracked): MoveSound {
+  const a = order.indexOf(from);
+  // Steps back and long jumps are not moves of the game, so they get the plain sound.
+  // A better line starts by taking the played move back, so the order alone does not tell.
+  if (a < 0 || order[a + 1] !== to.fen || halfMoves(to.fen) < halfMoves(from)) return "move";
+  if (new Chess(to.fen).inCheck()) return "check";
+  if (to.taken.length) return "capture";
+  return to.pieces.filter((p) => p.moved).length > 1 ? "castle" : "move";
 }

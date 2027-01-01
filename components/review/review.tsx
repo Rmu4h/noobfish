@@ -9,7 +9,8 @@ import { lastBookMoves } from "@/lib/chess/book";
 import { moveTimes } from "@/lib/chess/clock";
 import { moveNumber, type LineStep, type ParsedGame } from "@/lib/chess/game";
 import { outcomeOf, type GameRecord, type Player } from "@/lib/chesscom/api";
-import { loadReview, rememberedName, rememberName, saveReview } from "@/lib/store";
+import { loadReview, rememberedName, rememberName, rememberSound, saveReview, soundIsOn } from "@/lib/store";
+import { loadSounds } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { ARROW, BoardWithBar, type BoardArrow } from "../board";
 import { FishSays } from "../fish";
@@ -124,6 +125,14 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
   };
   const [view, setView] = useState<View>({ tab: "overview", ply: 0, line: null, step: 0 });
   const [early, setEarly] = useState(false);
+  const [sound, setSound] = useState(soundIsOn);
+  useEffect(() => {
+    if (sound) loadSounds();
+  }, [sound]);
+  const toggleSound = () => {
+    setSound(!sound);
+    rememberSound(!sound);
+  };
 
   const lastBook = useMemo(() => lastBookMoves(game), [game]);
   const times = useMemo(() => moveTimes(record.timeControl, record.pgn, game), [record, game]);
@@ -243,7 +252,7 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
   const board = (
     <>
       <PlayerRow player={opponent} color={side === "w" ? "b" : "w"} />
-      <BoardWithBar fen={fen} side={side} marks={marks} markColor={markColor} badge={badge} arrows={arrows} label={label} win={win} order={order} stays={onMoves} />
+      <BoardWithBar fen={fen} side={side} marks={marks} markColor={markColor} badge={badge} arrows={arrows} label={label} win={win} order={order} sound={sound && onMoves} stays={onMoves} />
       <PlayerRow player={me} color={side} />
     </>
   );
@@ -318,6 +327,9 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
               </Button>
               <Button key="next" variant="cta" size="lg" className="flex-1 text-[19px]" disabled={stuck} onClick={() => go(1)}>
                 {line ? (line[view.step + 1] ? "Next in this line" : "Back to the game") : last ? "Back to overview" : stuck ? "Analyzing…" : "Next"}
+              </Button>
+              <Button key="sound" onClick={toggleSound} aria-label="Move sounds" aria-pressed={sound} title={sound ? "Turn move sounds off" : "Turn move sounds on"} className="min-h-14 w-15 flex-none px-0">
+                <Icon name={sound ? "sound" : "muted"} />
               </Button>
             </>
           }
