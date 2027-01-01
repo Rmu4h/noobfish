@@ -3,26 +3,25 @@
 @theme {
   --color-*: initial;
   --color-white: #ffffff;
-  --color-bg: #235141;
-  --color-side: #163529;
-  --color-surface: #183b2e;
-  --color-raise: #265745;
-  --color-soft: #0f2920;
-  --color-ink: #f3f8f4;
-  --color-muted: #b9d0c3;
-  --color-line: #3b6a56;
+  --color-ink: #14213d;
+  --color-muted: #566077;
+  --color-line: #e1e5ec;
+  --color-soft: #f3f5f9;
+  --color-control: #c6cdd9;
+  --color-field: #7b8598;
   --color-gold: #ffc42e;
-  --color-navy: #14213d;
-  --color-link: #cfe6ff;
   /* Move types */
-  --color-brilliant: #cfb8ff;
-  --color-best: #80dda6;
-  --color-good: #9cc4ff;
-  --color-mistake: #f5e07a;
-  --color-missed: #ffb36b;
-  --color-blunder: #ff9096;
-  /* Solid fill behind white text */
-  --color-danger: #d62839;
+  --color-brilliant: #00b7be;
+  --color-best: #12743f;
+  --color-good: #1f57d6;
+  --color-mistake: #8a6100;
+  --color-missed: #b84a00;
+  --color-blunder: #d62839;
+  /* The page itself. These change with the move on the board, see below. */
+  --color-page: #ffffff;
+  --color-on: #14213d;
+  --color-on-muted: #566077;
+  --color-edge: #e1e5ec;
 
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   --font-display: var(--font-montserrat), "Segoe UI", Arial, sans-serif;
@@ -33,21 +32,45 @@
 
 @layer base {
   body {
-    @apply bg-bg font-sans text-base leading-normal text-ink;
+    --ring: #2463eb;
+    @apply bg-page font-sans text-base leading-normal text-on;
+    transition:
+      background-color 0.35s ease,
+      color 0.35s ease;
+  }
+  /* The review sets the tone: the page takes the color of a blunder or a brilliant move. */
+  body[data-tone="blunder"] {
+    --color-page: var(--color-blunder);
+    --color-on: #ffffff;
+    --color-on-muted: #ffffff;
+    --color-edge: transparent;
+    --ring: #ffffff;
+  }
+  body[data-tone="brilliant"] {
+    --color-page: var(--color-brilliant);
+    --color-on-muted: #14213d;
+    --color-edge: transparent;
+    --ring: #14213d;
+  }
+  /* Cards stay white on every tone. */
+  [data-card] {
+    --ring: #2463eb;
   }
   h1,
   h2 {
     @apply font-display font-extrabold;
   }
-  button:not(:disabled),
-  summary {
+  button:not(:disabled) {
     cursor: pointer;
   }
   :focus-visible {
-    outline: 3px solid var(--color-link);
+    outline: 3px solid var(--ring);
     outline-offset: 2px;
   }
-  summary::-webkit-details-marker {
-    display: none;
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    body {
+      transition: none !important;
+    }
   }
 }

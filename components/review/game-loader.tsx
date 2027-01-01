@@ -118,7 +118,7 @@ export function GameLoader() {
           </FishSays>
         )}
         {state.step !== "loading" && (
-          <a href="/games" className="flex min-h-11 items-center text-link underline hover:text-ink">Find your game by username</a>
+          <a href="/games" className="flex min-h-11 items-center underline hover:decoration-2">Find your game by username</a>
         )}
       </Card>
     </Page>

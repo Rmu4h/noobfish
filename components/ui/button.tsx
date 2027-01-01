@@ -6,8 +6,8 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        cta: "rounded-xl bg-gold px-6 font-display font-extrabold text-navy hover:bg-[#ffd25f]",
-        ghost: "rounded-[10px] border-[1.5px] border-line bg-raise px-4 font-medium text-ink hover:border-ink",
+        cta: "rounded-xl bg-gold px-6 font-display font-extrabold text-ink hover:bg-[#ffd25f]",
+        ghost: "rounded-xl border-[1.5px] border-control bg-white px-4 font-semibold text-ink hover:border-ink",
       },
       size: { md: "min-h-12", lg: "min-h-14 text-lg", xl: "min-h-[58px] text-xl" },
     },

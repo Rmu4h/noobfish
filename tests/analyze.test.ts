@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { analyzeGame, summarize, type Analysis } from "@/lib/analysis/analyze";
 import type { UciEngine } from "@/lib/analysis/engine";
-import { parsePgn } from "@/lib/chess/game";
+import { parsePgn, playLine } from "@/lib/chess/game";
 import { SAMPLE_PGN, startNodeEngine } from "./helpers";
 
 let engine: UciEngine;
@@ -52,5 +52,18 @@ test("explains mistakes too, without counting them as key moments", () => {
   expect(analysis.mistakes).toHaveLength(total);
   expect(analysis.moments.some((m) => m.type === "mistake")).toBe(false);
   for (const m of analysis.mistakes) expect(m.why).not.toBe("");
-  for (const m of analysis.moves) expect(m.better === null).toBe(m.type === "best" || m.type === "brilliant");
+  for (const m of analysis.moves) expect(m.best === null).toBe(m.type === "best" || m.type === "brilliant");
+});
+
+test("keeps the engine's line for every move that had a better one", () => {
+  analysis.moves.forEach((m, i) => {
+    if (!m.best) return;
+    const { line } = m.best;
+    expect(line.length).toBeLessThanOrEqual(6);
+    expect(line[0]).toMatchObject({ san: m.best.san, uci: m.best.uci, color: game.plies[i].color });
+    // Every step is playable from the position before the move.
+    expect(playLine(game.plies[i].fen, line.map((s) => s.uci))).toEqual(line);
+  });
+  const blunder = analysis.moments.find((m) => m.no === 18 && m.color === "w")!;
+  expect(blunder.best!.line.length).toBeGreaterThan(1);
 });
