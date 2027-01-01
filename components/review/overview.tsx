@@ -1,8 +1,11 @@
 import type { Color } from "chess.js";
+import { useMemo } from "react";
 import { summarize, type Analysis, type KeyMoment } from "@/lib/analysis/analyze";
-import { MOVE_TYPES } from "@/lib/analysis/rules";
+import { clockUse, estimateRating, gradeOf, skills, type Grade, type Skill } from "@/lib/analysis/profile";
+import { MOVE_TYPES, type MoveType } from "@/lib/analysis/rules";
+import { readClocks, showClock, startingTime } from "@/lib/chess/clock";
 import { notate, type ParsedGame } from "@/lib/chess/game";
-import type { Outcome } from "@/lib/chesscom/api";
+import type { GameRecord, Outcome } from "@/lib/chesscom/api";
 import { cn } from "@/lib/utils";
 import { Fish } from "../fish";
 import { Icon, MoveTypeIcon } from "../icons";
@@ -65,7 +68,7 @@ function Accuracy({ label, name, color, value }: { label: string; name: string; 
   );
 }
 
-export function Comparison({ analysis, plies, side, me, opponent }: {
+export function AccuracyCard({ analysis, plies, side, me, opponent }: {
   analysis: Analysis;
   plies: ParsedGame["plies"];
   side: Color;
@@ -73,39 +76,140 @@ export function Comparison({ analysis, plies, side, me, opponent }: {
   opponent: string;
 }) {
   const other = side === "w" ? "b" : "w";
-  const you = summarize(analysis, plies, side);
-  const them = summarize(analysis, plies, other);
+  return (
+    <div className="flex flex-none gap-6 rounded-xl bg-soft px-4 py-2.5">
+      <Accuracy label="You" name={me} color={side} value={summarize(analysis, plies, side).accuracy} />
+      <Accuracy label={opponent} name={opponent} color={other} value={summarize(analysis, plies, other).accuracy} />
+    </div>
+  );
+}
+
+const SKILLS: { id: Skill; name: string }[] = [
+  { id: "opening", name: "Opening" },
+  { id: "tactics", name: "Tactics" },
+  { id: "strategy", name: "Strategy" },
+  { id: "endgame", name: "Endgame" },
+];
+/** Grades borrow the marks of the move types. */
+const GRADE: Record<Grade, { mark: MoveType; name: string }> = {
+  great: { mark: "best", name: "Great" },
+  good: { mark: "good", name: "Good" },
+  shaky: { mark: "mistake", name: "Shaky" },
+  weak: { mark: "blunder", name: "Weak" },
+};
+
+function GradeCell({ grade, children }: { grade: Grade | null; children?: React.ReactNode }) {
+  if (!grade) return <td className="text-center text-muted"><span aria-hidden>–</span><span className="sr-only">Not enough moves</span></td>;
+  return (
+    <td>
+      <span className="flex items-center justify-center gap-1.5 font-semibold tabular-nums" title={GRADE[grade].name}>
+        <MoveTypeIcon type={GRADE[grade].mark} size={20} />
+        <span className="sr-only">{GRADE[grade].name},</span>
+        {children}
+      </span>
+    </td>
+  );
+}
+
+const heading = "text-left font-medium";
+
+/** Everything that is measured for both players, side by side. */
+export function Comparison({ analysis, record, game, side }: { analysis: Analysis; record: GameRecord; game: ParsedGame; side: Color }) {
+  const { plies } = game;
+  const time = startingTime(record.timeControl);
+  const clocks = useMemo(() => readClocks(record.pgn, game.plies), [record.pgn, game.plies]);
+  const pair = (record.white.rating + record.black.rating) / 2;
+  const columns = [side, side === "w" ? "b" : "w"].map((color) => {
+    const player = color === "w" ? record.white : record.black;
+    const { counts, accuracy } = summarize(analysis, plies, color as Color);
+    const moves = Object.values(counts).reduce((a, b) => a + b, 0);
+    return {
+      color,
+      counts,
+      rating: accuracy === null ? null : estimateRating(accuracy, moves, pair),
+      skills: skills(analysis, plies, color as Color),
+      clock: time && clocks && clockUse({ analysis, plies, color: color as Color, clocks, base: time.base, lostOnTime: player.result === "timeout" }),
+    };
+  });
+  const opponent = side === "w" ? record.black.name : record.white.name;
   const number = "text-center font-display text-[17px] font-extrabold";
+  const section = (title: string) => (
+    <tr>
+      <th scope="rowgroup" colSpan={3} className="border-t border-line pt-3 pb-1 text-left font-display text-[17px] font-extrabold">{title}</th>
+    </tr>
+  );
   return (
     <>
-      <div className="flex gap-6 rounded-xl bg-soft px-4 py-2.5">
-        <Accuracy label="You" name={me} color={side} value={you.accuracy} />
-        <Accuracy label={opponent} name={opponent} color={other} value={them.accuracy} />
-      </div>
       <table className="w-full table-fixed border-collapse">
-        <caption className="sr-only">Move types for both players</caption>
+        <caption className="sr-only">Both players compared</caption>
         <thead className="text-sm text-muted">
           <tr>
             <td />
-            <th scope="col" className="w-19 font-medium">You</th>
-            <th scope="col" className="w-27 truncate font-medium">{opponent}</th>
+            <th scope="col" className="w-21 font-medium">You</th>
+            <th scope="col" className="w-25 truncate font-medium">{opponent}</th>
           </tr>
         </thead>
         <tbody>
           {MOVE_TYPES.map((t) => (
             <tr key={t} className="h-[30px]">
-              <th scope="row" className="text-left font-medium">
+              <th scope="row" className={heading}>
                 <span className="flex items-center gap-3">
                   <MoveTypeIcon type={t} size={22} />
                   {TYPE_NAME[t]}
                 </span>
               </th>
-              <td className={number}>{you.counts[t]}</td>
-              <td className={cn(number, "text-muted")}>{them.counts[t]}</td>
+              {columns.map((c, i) => <td key={c.color} className={cn(number, i > 0 && "text-muted")}>{c.counts[t]}</td>)}
             </tr>
           ))}
         </tbody>
+        <tbody>
+          <tr aria-hidden><td colSpan={3} className="h-2.5" /></tr>
+          <tr className="border-t border-line">
+            <th scope="row" className={cn(heading, "py-3 leading-tight")}>
+              <span className="font-display text-[17px] font-extrabold">Played like</span>
+              <span className="block text-sm font-normal text-muted">Rough rating for this game</span>
+            </th>
+            {columns.map((c, i) => (
+              <td key={c.color} className="text-center">
+                <span className={cn("inline-block min-w-17 rounded-lg px-2 py-1 font-display text-[19px] font-extrabold", i ? "bg-soft" : "bg-ink text-white")}>
+                  {c.rating ?? "–"}
+                </span>
+              </td>
+            ))}
+          </tr>
+        </tbody>
+        <tbody>
+          {section("Skills")}
+          {SKILLS.map(({ id, name }) => (
+            <tr key={id} className="h-[34px]">
+              <th scope="row" className={heading}>{name}</th>
+              {columns.map((c) => {
+                const value = c.skills[id];
+                return <GradeCell key={c.color} grade={value === null ? null : gradeOf(id, Math.round(value))}>{value !== null && Math.round(value)}</GradeCell>;
+              })}
+            </tr>
+          ))}
+          {columns[0].clock && (
+            <tr className="h-[34px]">
+              <th scope="row" className={heading}>Time</th>
+              {columns.map((c) => (
+                <GradeCell key={c.color} grade={c.clock ? c.clock.grade : null}>{c.clock && showClock(c.clock.left)}</GradeCell>
+              ))}
+            </tr>
+          )}
+        </tbody>
       </table>
+      <details className="group flex-none text-[15px]">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-semibold underline hover:decoration-2">How is this counted?</summary>
+        <dl className="flex flex-col gap-1.5 pb-1 text-muted [&_dt]:inline [&_dt]:font-semibold [&_dt]:text-ink [&_dd]:inline">
+          <div><dt>Played like: </dt><dd>how accurate the moves were next to games of rated players, mixed with both ratings. One game is a small sample.</dd></div>
+          <div><dt>Opening: </dt><dd>accuracy in the first 10 moves.</dd></div>
+          <div><dt>Tactics: </dt><dd>accuracy where a capture, check or promotion was played or was best.</dd></div>
+          <div><dt>Strategy: </dt><dd>accuracy in all other moves after the opening.</dd></div>
+          <div><dt>Endgame: </dt><dd>accuracy once six or fewer pieces are left, not counting kings and pawns.</dd></div>
+          {columns[0].clock && <div><dt>Time: </dt><dd>the clock at the end. The mark drops with every serious error made on the last 10% of the starting time.</dd></div>}
+        </dl>
+      </details>
     </>
   );
 }
@@ -120,7 +224,7 @@ export function KeyMomentCard({ moments, onPick }: { moments: KeyMoment[]; onPic
     <button
       type="button"
       onClick={() => onPick(top.ply)}
-      className="flex min-h-14 items-center gap-3 rounded-xl border-[1.5px] border-control bg-white px-3.5 py-1 text-left hover:border-ink"
+      className="flex min-h-14 flex-none items-center gap-3 rounded-xl border-[1.5px] border-control bg-white px-3.5 py-1 text-left hover:border-ink"
     >
       <MoveTypeIcon type={top.type} size={26} />
       <span className="min-w-0 flex-1">

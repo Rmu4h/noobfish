@@ -15,7 +15,7 @@ import { Panel, PanelBody, Stage } from "../layout";
 import { Button } from "../ui/button";
 import { MoveDetails, type LineKey } from "./move-details";
 import { MoveList } from "./move-list";
-import { Comparison, KeyMomentCard, PlayerBadge, Verdict } from "./overview";
+import { AccuracyCard, Comparison, KeyMomentCard, PlayerBadge, Verdict } from "./overview";
 import { TYPE_NAME, WinGraph } from "./win-graph";
 
 const EMPTY: Analysis = { wins: [], moves: [], moments: [], mistakes: [], done: false };
@@ -233,7 +233,7 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
   const board = (
     <>
       <PlayerRow player={opponent} color={side === "w" ? "b" : "w"} />
-      <BoardWithBar fen={fen} side={side} marks={marks} markColor={markColor} arrows={arrows} label={label} win={win} order={order} />
+      <BoardWithBar fen={fen} side={side} marks={marks} markColor={markColor} arrows={arrows} label={label} win={win} order={order} stays={onMoves} />
       <PlayerRow player={me} color={side} />
     </>
   );
@@ -347,11 +347,12 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
       <Panel tabs={tabs} foot={<Button key="start" variant="cta" size="lg" className="flex-1 text-[19px]" onClick={() => open(0)}>Start review</Button>}>
         <PanelBody id="review-panel" role="tabpanel" aria-labelledby="tab-overview">
           <Verdict outcome={outcomeOf(me)} wins={wins} count={moments.length} />
-          <Comparison analysis={analysis} plies={game.plies} side={side} me={me.name} opponent={opponent.name} />
           <WinGraph wins={wins} total={total} moments={moments} onPick={open} />
+          <AccuracyCard analysis={analysis} plies={game.plies} side={side} me={me.name} opponent={opponent.name} />
           <KeyMomentCard moments={moments} onPick={open} />
+          <Comparison analysis={analysis} record={record} game={game} side={side} />
           {progress}
-          <button type="button" className="mt-auto min-h-11 underline hover:decoration-2" onClick={switchSide}>
+          <button type="button" className="mt-auto min-h-11 flex-none underline hover:decoration-2" onClick={switchSide}>
             Review as {opponent.name} instead
           </button>
         </PanelBody>

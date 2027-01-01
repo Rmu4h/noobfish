@@ -1,9 +1,64 @@
 "use client";
 
 import type { Color } from "chess.js";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type PointerEvent } from "react";
 import { playback, track } from "@/lib/chess/motion";
 import { cn } from "@/lib/utils";
+
+/** Color of the arrows a visitor draws, chosen by the site owner. */
+const DRAWN = "rgba(255, 170, 0, 0.65)";
+
+/** One flat shape, so a see-through arrow has the same color all over. */
+function drawnShape([a, b]: [number, number], [c, d]: [number, number]) {
+  const length = Math.hypot(c - a, d - b);
+  const [u, v] = [(c - a) / length, (d - b) / length];
+  const at = (along: number, across: number) => `${(a + 50 + u * along - v * across).toFixed(1)} ${(b + 50 + v * along + u * across).toFixed(1)}`;
+  const neck = length - 36;
+  return `M${at(36, 11)}L${at(neck, 11)}L${at(neck, 26)}L${at(length, 0)}L${at(neck, -26)}L${at(neck, -11)}L${at(36, -11)}Z`;
+}
+
+/** Arrows drawn with the right mouse button. They belong to one position and go away with it. */
+function useDrawing(fen: string, side: Color) {
+  const [drawn, setDrawn] = useState<{ fen: string; arrows: string[] }>({ fen, arrows: [] });
+  const [drag, setDrag] = useState<{ from: string; to: string } | null>(null);
+  const arrows = drawn.fen === fen ? drawn.arrows : [];
+  const squareAt = (e: PointerEvent<HTMLElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const f = Math.floor(((e.clientX - box.left) / box.width) * 8);
+    const r = Math.floor(((e.clientY - box.top) / box.height) * 8);
+    if (f < 0 || f > 7 || r < 0 || r > 7) return null;
+    return side === "w" ? FILES[f] + (8 - r) : FILES[7 - f] + (r + 1);
+  };
+  return {
+    arrows: drag && drag.from !== drag.to ? [...arrows.filter((a) => a !== drag.from + drag.to), drag.from + drag.to] : arrows,
+    handlers: {
+      onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+      onPointerDown: (e: PointerEvent<HTMLElement>) => {
+        if (e.pointerType !== "mouse") return;
+        // On a Mac, Control and a click are the right button.
+        if (e.button !== 2 && !(e.button === 0 && e.ctrlKey)) return setDrawn({ fen, arrows: [] });
+        const from = squareAt(e);
+        if (!from) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        setDrag({ from, to: from });
+      },
+      onPointerMove: (e: PointerEvent<HTMLElement>) => {
+        const to = drag && squareAt(e);
+        if (to && to !== drag.to) setDrag({ ...drag, to });
+      },
+      onPointerUp: (e: PointerEvent<HTMLElement>) => {
+        if (!drag) return;
+        setDrag(null);
+        const to = squareAt(e);
+        if (!to || to === drag.from) return;
+        const arrow = drag.from + to;
+        // Drawing the same arrow again removes it.
+        setDrawn({ fen, arrows: arrows.includes(arrow) ? arrows.filter((a) => a !== arrow) : [...arrows, arrow] });
+      },
+      onPointerCancel: () => setDrag(null),
+    },
+  };
+}
 
 export type BoardArrow = { uci: string; color: string; dashed?: boolean };
 
@@ -62,6 +117,7 @@ export const Board = (props: BoardProps) => <SideBoard key={props.side ?? "w"} {
 function SideBoard({ fen, side = "w", arrows = [], marks = [], markColor = "#FFC42E", label, order = [] }: BoardProps) {
   const { shown, settled } = usePlayback(fen, order);
   const [tracked, setTracked] = useState(() => track(null, shown));
+  const drawing = useDrawing(fen, side);
   let now = tracked;
   if (tracked.fen !== shown) setTracked((now = track(tracked, shown)));
 
@@ -77,7 +133,7 @@ function SideBoard({ fen, side = "w", arrows = [], marks = [], markColor = "#FFC
     return { transform: `translate(${x}%, ${y}%)` };
   };
   return (
-    <div role="img" aria-label={label} className="relative isolate aspect-square overflow-hidden bg-[#b98b57]">
+    <div role="img" aria-label={label} {...drawing.handlers} className="relative isolate aspect-square overflow-hidden bg-[#b98b57]">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/board-wood.jpg" alt="" className="absolute inset-0 size-full" />
       <svg viewBox="0 0 800 800" aria-hidden className="absolute inset-0 size-full">
@@ -117,26 +173,36 @@ function SideBoard({ fen, side = "w", arrows = [], marks = [], markColor = "#FFC
           })}
         </svg>
       )}
+      {drawing.arrows.length > 0 && (
+        <svg viewBox="0 0 800 800" aria-hidden className="drawn absolute inset-0 z-4 size-full">
+          {drawing.arrows.map((a) => (
+            <path key={a} d={drawnShape(xy(a.slice(0, 2)), xy(a.slice(2, 4)))} fill={DRAWN} />
+          ))}
+        </svg>
+      )}
     </div>
   );
 }
 
-/** Win chance of the player at the bottom. */
-export function BoardWithBar({ win, ...board }: React.ComponentProps<typeof Board> & { win: number }) {
+/** The board with the win chance of the player at the bottom. `stays` keeps it in view on phones. */
+export function BoardWithBar({ win, stays, ...board }: React.ComponentProps<typeof Board> & { win: number; stays?: boolean }) {
   const bottom = board.side === "b" ? "#14213D" : "#FFFFFF";
   const top = board.side === "b" ? "#FFFFFF" : "#14213D";
   return (
-    <div className="flex gap-2 max-wide:sticky max-wide:top-0 max-wide:z-20 max-wide:mx-auto max-wide:w-[min(100%,max(50svh,280px))] max-wide:bg-page max-wide:py-1 max-wide:transition-[background-color] max-wide:duration-350 max-wide:ease-[ease]">
-      <div
-        role="img"
-        aria-label={`Winning chances: ${Math.round(win)}%`}
-        className="flex w-3 flex-none flex-col justify-end overflow-hidden rounded-[5px] border border-edge wide:w-6"
-        style={{ background: top }}
-      >
-        <div className="transition-[height] duration-250" style={{ height: `${win}%`, background: bottom }} />
-      </div>
-      <div className="min-w-0 flex-1">
-        <Board {...board} />
+    // On phones the bar lies on top of the board, which then takes the full width.
+    <div className={cn(stays && "max-wide:sticky max-wide:top-0 max-wide:z-20", "max-wide:mx-[calc(var(--gutter)*-1)] max-wide:bg-page max-wide:pb-1 max-wide:transition-[background-color] max-wide:duration-350 max-wide:ease-[ease]")}>
+      <div className="mx-auto flex gap-2 max-wide:w-[min(100%,max(60svh,280px))] max-wide:flex-col max-wide:gap-0">
+        <div
+          role="img"
+          aria-label={`Winning chances: ${Math.round(win)}%`}
+          className="flex h-2 flex-none overflow-hidden border-edge wide:h-auto wide:w-6 wide:flex-col wide:justify-end wide:rounded-[5px] wide:border"
+          style={{ background: top, "--win": `${win}%` } as React.CSSProperties}
+        >
+          <div className="h-full w-(--win) transition-[height,width] duration-250 wide:h-(--win) wide:w-full" style={{ background: bottom }} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <Board {...board} />
+        </div>
       </div>
     </div>
   );
