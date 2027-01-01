@@ -1,12 +1,12 @@
 import { expect, test } from "vitest";
 import { markOf } from "@/lib/analysis/rules";
-import { bookMoves, inBook } from "@/lib/chess/book";
+import { inBook, lastBookMoves } from "@/lib/chess/book";
 import { parsePgn } from "@/lib/chess/game";
 
 test("marks the last theoretical move of each player", () => {
   // The Ruy Lopez up to 3...a6, then a move nobody named.
   const game = parsePgn("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ke2 h5 5. Ke1 h4 *");
-  expect(bookMoves(game)).toEqual({ w: { count: 3, last: 4 }, b: { count: 3, last: 5 } });
+  expect(lastBookMoves(game)).toEqual([4, 5]);
 });
 
 test("finds theory through another move order", () => {

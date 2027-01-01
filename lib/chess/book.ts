@@ -1,4 +1,3 @@
-import type { Color } from "chess.js";
 import { BOOK } from "./book-data";
 import { bookHash } from "./book-hash.mjs";
 import type { ParsedGame } from "./game";
@@ -19,13 +18,8 @@ export function inBook(fen: string): boolean {
   return known.has(bookHash(fen));
 }
 
-/** Per player: how many moves led to a known opening position, and the last such move. */
-export function bookMoves({ plies, fens }: ParsedGame): Record<Color, { count: number; last: number | null }> {
-  const found: Record<Color, { count: number; last: number | null }> = { w: { count: 0, last: null }, b: { count: 0, last: null } };
-  plies.forEach((p, i) => {
-    if (!inBook(fens[i + 1])) return;
-    found[p.color].count++;
-    found[p.color].last = i;
-  });
-  return found;
+/** The last move of each player that led to a known opening position. */
+export function lastBookMoves({ plies, fens }: ParsedGame): number[] {
+  const found = plies.flatMap((_, i) => (inBook(fens[i + 1]) ? [i] : []));
+  return (["w", "b"] as const).flatMap((color) => found.findLast((i) => plies[i].color === color) ?? []);
 }

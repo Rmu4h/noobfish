@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { Analysis } from "@/lib/analysis/analyze";
 import { clockUse, estimateRating, gradeOf, skills } from "@/lib/analysis/profile";
 import type { MoveType } from "@/lib/analysis/rules";
-import { readClocks, showTime, startingTime } from "@/lib/chess/clock";
+import { moveTimes, readClocks, showTime, startingTime } from "@/lib/chess/clock";
 import { parsePgn } from "@/lib/chess/game";
 
 const PGN = "1. e4 {[%clk 0:03:00]} 1... e5 {[%clk 0:02:59.1]} 2. Nf3 {[%clk 0:02:50]} 2... Nc6 {[%clk 0:02:40]} 3. Bb5 {[%clk 0:00:15]} 3... a6 {[%clk 0:02:30]} 4. Bxc6 {[%clk 0:00:09.9]} 4... dxc6 {[%clk 0:02:20]} *";
@@ -19,7 +19,15 @@ test("reads clocks and time controls", () => {
   expect(startingTime("180+2")).toEqual({ base: 180, increment: 2 });
   expect(startingTime("600")).toEqual({ base: 600, increment: 0 });
   expect(startingTime("1/86400")).toBeNull();
-  expect([showTime(3.14), showTime(9.97), showTime(59.6), showTime(150)]).toEqual(["3.1s", "10s", "1:00", "2:30"]);
+  expect([showTime(3.14), showTime(9.97), showTime(59.6), showTime(150)]).toEqual(["3.1s", "10.0s", "59.6s", "2:30"]);
+});
+
+test("tells how long each move took", () => {
+  const game = parsePgn(PGN);
+  const times = moveTimes("180+2", PGN, game)!.map((t) => Number(t.toFixed(1)));
+  expect(times).toEqual([2, 2.9, 12, 21.1, 157, 12, 7.1, 12]);
+  expect(moveTimes("1/86400", PGN, game)).toBeNull();
+  expect(moveTimes("180", "1. e4 e5 *", parsePgn("1. e4 e5 *"))).toBeNull();
 });
 
 test("averages each skill and stays silent without enough moves", () => {

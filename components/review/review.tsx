@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { analyzeGame, type Analysis } from "@/lib/analysis/analyze";
 import { startBrowserEngine } from "@/lib/analysis/engine";
 import { markOf } from "@/lib/analysis/rules";
-import { bookMoves } from "@/lib/chess/book";
+import { lastBookMoves } from "@/lib/chess/book";
+import { moveTimes } from "@/lib/chess/clock";
 import { moveNumber, type LineStep, type ParsedGame } from "@/lib/chess/game";
 import { outcomeOf, type GameRecord, type Player } from "@/lib/chesscom/api";
 import { loadReview, rememberedName, rememberName, saveReview } from "@/lib/store";
@@ -124,8 +125,8 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
   const [view, setView] = useState<View>({ tab: "overview", ply: 0, line: null, step: 0 });
   const [early, setEarly] = useState(false);
 
-  const book = useMemo(() => bookMoves(game), [game]);
-  const lastBook = [book.w.last, book.b.last];
+  const lastBook = useMemo(() => lastBookMoves(game), [game]);
+  const times = useMemo(() => moveTimes(record.timeControl, record.pgn, game), [record, game]);
 
   const { ply } = view;
   const total = game.plies.length;
@@ -336,6 +337,7 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
               plies={game.plies}
               moves={analysis.moves}
               book={lastBook}
+              times={times}
               current={ply}
               line={line}
               step={view.step}
@@ -358,7 +360,7 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
           <WinGraph wins={wins} total={total} moments={moments} onPick={open} />
           <AccuracyCard analysis={analysis} plies={game.plies} side={side} me={me.name} opponent={opponent.name} />
           <KeyMomentCard moments={moments} onPick={open} />
-          <Comparison analysis={analysis} record={record} game={game} book={book} side={side} />
+          <Comparison analysis={analysis} record={record} game={game} side={side} />
           {progress}
           <button type="button" className="mt-auto min-h-11 flex-none underline hover:decoration-2" onClick={switchSide}>
             Review as {opponent.name} instead

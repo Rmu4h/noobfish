@@ -3,7 +3,6 @@ import { useMemo } from "react";
 import { summarize, type Analysis, type KeyMoment } from "@/lib/analysis/analyze";
 import { clockUse, estimateRating, gradeOf, skills, type Grade, type Skill } from "@/lib/analysis/profile";
 import { MOVE_TYPES, type MoveType } from "@/lib/analysis/rules";
-import type { bookMoves } from "@/lib/chess/book";
 import { readClocks, showTime, startingTime } from "@/lib/chess/clock";
 import { notate, type ParsedGame } from "@/lib/chess/game";
 import type { GameRecord, Outcome } from "@/lib/chesscom/api";
@@ -115,13 +114,7 @@ function GradeCell({ grade, children }: { grade: Grade | null; children?: React.
 const heading = "text-left font-medium";
 
 /** Everything that is measured for both players, side by side. */
-export function Comparison({ analysis, record, game, book, side }: {
-  analysis: Analysis;
-  record: GameRecord;
-  game: ParsedGame;
-  book: ReturnType<typeof bookMoves>;
-  side: Color;
-}) {
+export function Comparison({ analysis, record, game, side }: { analysis: Analysis; record: GameRecord; game: ParsedGame; side: Color }) {
   const { plies } = game;
   const time = startingTime(record.timeControl);
   const clocks = useMemo(() => readClocks(record.pgn, game.plies), [record.pgn, game.plies]);
@@ -168,15 +161,6 @@ export function Comparison({ analysis, record, game, book, side }: {
               {columns.map((c, i) => <td key={c.color} className={cn(number, i > 0 && "text-muted")}>{c.counts[t]}</td>)}
             </tr>
           ))}
-          <tr className="h-[30px]">
-            <th scope="row" className={heading}>
-              <span className="flex items-center gap-3">
-                <MoveTypeIcon type="book" size={22} />
-                Book moves
-              </span>
-            </th>
-            {columns.map((c, i) => <td key={c.color} className={cn(number, i > 0 && "text-muted")}>{book[c.color as Color].count}</td>)}
-          </tr>
         </tbody>
         <tbody>
           <tr aria-hidden><td colSpan={3} className="h-2.5" /></tr>
@@ -218,7 +202,6 @@ export function Comparison({ analysis, record, game, book, side }: {
       <details className="group flex-none text-[15px]">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-semibold underline hover:decoration-2">How is this counted?</summary>
         <dl className="flex flex-col gap-1.5 pb-1 text-muted [&_dt]:inline [&_dt]:font-semibold [&_dt]:text-ink [&_dd]:inline">
-          <div><dt>Book moves: </dt><dd>moves that reach a position from a named opening. They also count as one of the types above. Only the last one of each player is marked in the list.</dd></div>
           <div><dt>Played like: </dt><dd>how accurate the moves were next to games of rated players, mixed with both ratings. One game is a small sample.</dd></div>
           <div><dt>Opening: </dt><dd>accuracy in the first 10 moves.</dd></div>
           <div><dt>Tactics: </dt><dd>accuracy where a capture, check or promotion was played or was best.</dd></div>
