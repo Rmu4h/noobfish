@@ -10,6 +10,8 @@ export const RULES = {
 };
 
 export type MoveType = "brilliant" | "best" | "good" | "mistake" | "missed" | "blunder";
+/** What a move can be marked as. "book" is added on top of a good move, see markOf. */
+export type Mark = MoveType | "book";
 export type KeyType = Extract<MoveType, "brilliant" | "missed" | "blunder">;
 
 export const MOVE_TYPES: MoveType[] = ["brilliant", "best", "good", "mistake", "missed", "blunder"];
@@ -44,3 +46,6 @@ export function classify(m: {
   }
   return drop >= RULES.mistake ? "mistake" : "good";
 }
+
+/** The mark of a move. The last book move keeps its own type when it was an error or a brilliant find. */
+export const markOf = (type: MoveType, lastBook: boolean): Mark => (lastBook && (type === "best" || type === "good") ? "book" : type);

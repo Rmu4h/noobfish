@@ -1,5 +1,5 @@
 import type { KeyMoment, MoveResult, Suggestion } from "@/lib/analysis/analyze";
-import type { MoveType } from "@/lib/analysis/rules";
+import { markOf, type Mark, type MoveType } from "@/lib/analysis/rules";
 import { moveNumber, notate, type LineStep, type Ply } from "@/lib/chess/game";
 import { cn } from "@/lib/utils";
 import { ARROW } from "../board";
@@ -12,7 +12,7 @@ import { TYPE_NAME } from "./win-graph";
 export type LineKey = "best" | "alt" | "why";
 
 /** Moves marked with their own color, on the board and in the list. */
-export const isExplained = (type: MoveType) => type === "blunder" || type === "missed" || type === "mistake" || type === "brilliant";
+export const isMarked = (type: Mark) => type !== "best" && type !== "good";
 
 const MOOD: Record<MoveType, Mood> = { mistake: "think", blunder: "oops", missed: "missed", brilliant: "wow", best: "calm", good: "calm" };
 
@@ -49,9 +49,11 @@ function MoveRow({ color, dashed, label, san, win, pressed, onClick }: {
   );
 }
 
-export function MoveDetails({ ply, result, moment, opponent, before, after, mine, line, steps, onLine }: {
+export function MoveDetails({ ply, result, lastBook, moment, opponent, before, after, mine, line, steps, onLine }: {
   ply: Ply;
   result: MoveResult;
+  /** This is the mover's last move from opening theory. */
+  lastBook: boolean;
   /** Extra facts about moves that changed the game. */
   moment?: KeyMoment;
   /** Opponent's name, or null for your own move. */
@@ -66,6 +68,7 @@ export function MoveDetails({ ply, result, moment, opponent, before, after, mine
   onLine: (key: LineKey) => void;
 }) {
   const { type } = result;
+  const mark = markOf(type, lastBook);
   const no = moveNumber(ply.fen);
   const best = moment ? moment.best : result.best;
   const alt = moment?.alt ?? null;
@@ -94,13 +97,14 @@ export function MoveDetails({ ply, result, moment, opponent, before, after, mine
         ) : (
           <FishSays mood={opponent && MOOD[type] !== "calm" && type !== "brilliant" ? "wow" : opponent ? "calm" : MOOD[type]} size={80} compact>
             <div className="flex items-center gap-1.5 font-bold">
-              <MoveTypeIcon type={type} size={20} />
-              {TYPE_NAME[type]} · move {no}
+              <MoveTypeIcon type={mark} size={20} />
+              {TYPE_NAME[mark]} · move {no}
             </div>
             <h1 className="mt-0.5 mb-1 text-[21px] leading-[1.2] tracking-[-0.02em] break-words">{opponent ?? "You"} played {ply.san}</h1>
             <p className="leading-[1.4] text-pretty">
               {why ? why.why : (
                 <>
+                  {mark === "book" && `${opponent ? "Their" : "Your"} last move from known opening theory. `}
                   {best ? `${notate({ san: best.san, color: ply.color })} was ${type === "good" ? "slightly " : ""}better. ` : type === "best" ? "The engine agrees with this move. " : ""}
                   {from === to ? `Your winning chances stay at ${to}%.` : `Your winning chances go from ${from}% to ${to}%.`}
                 </>
@@ -112,7 +116,7 @@ export function MoveDetails({ ply, result, moment, opponent, before, after, mine
       <div className="flex flex-col gap-1.5">
         {best && <MoveRow color={ARROW.best} label="Best move" san={best.san} win={before} pressed={line === "best"} onClick={() => onLine("best")} />}
         {alt && <MoveRow color={ARROW.alt} label="Also good" san={alt.san} win={mine(alt.win)} pressed={line === "alt"} onClick={() => onLine("alt")} />}
-        <MoveRow color={`var(--color-${type})`} dashed={!!best && isExplained(type)} label={opponent ? "Their move" : "Your move"} san={ply.san} win={after} />
+        <MoveRow color={`var(--color-${mark})`} dashed={!!best && isMarked(type)} label={opponent ? "Their move" : "Your move"} san={ply.san} win={after} />
         {moment?.only && <p className="px-2.5 text-[15px] text-muted">Only good move in this position.</p>}
         {why && why.line.length > 0 && (
           <Button className="min-h-11 wide:min-h-10" onClick={() => onLine("why")}>

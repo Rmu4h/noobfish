@@ -1,10 +1,12 @@
 import { Fragment, useEffect, useRef } from "react";
 import type { MoveResult } from "@/lib/analysis/analyze";
+import { markOf } from "@/lib/analysis/rules";
+import { showTime } from "@/lib/chess/clock";
 import { moveNumber, type LineStep, type Ply } from "@/lib/chess/game";
 import { cn } from "@/lib/utils";
 import { MoveTypeIcon, TYPE_TEXT } from "../icons";
 import { MoveText } from "../move-text";
-import { isExplained } from "./move-details";
+import { isMarked } from "./move-details";
 import { TYPE_NAME } from "./win-graph";
 
 /** A move's number, read from the position after it. */
@@ -30,10 +32,14 @@ function Line({ steps, step, label, onStep }: { steps: LineStep[]; step: number;
   );
 }
 
-export function MoveList({ plies, moves, current, line, step, lineLabel, onPick, onStep }: {
+export function MoveList({ plies, moves, book, times, current, line, step, lineLabel, onPick, onStep }: {
   plies: Ply[];
   /** Results so far; moves without one cannot be opened yet. */
   moves: MoveResult[];
+  /** The last book move of each player. */
+  book: number[];
+  /** Seconds spent on each move, when the game has them. */
+  times: number[] | null;
   current: number;
   /** The line being shown under the current move. */
   line: LineStep[] | null;
@@ -56,18 +62,33 @@ export function MoveList({ plies, moves, current, line, step, lineLabel, onPick,
     rows[rows.length - 1][p.color] = i;
   });
 
+  // A full bar is four times the average, so one long think does not flatten the rest.
+  const full = times ? Math.max(1, (4 * times.reduce((a, b) => a + b, 0)) / times.length) : 1;
+  const time = (i: number | undefined) =>
+    times && i !== undefined && (
+      <span className="flex items-center gap-1">
+        <span className="flex w-4 flex-none justify-end">
+          <span
+            className={cn("h-2 min-w-[3px] rounded-[1px]", plies[i].color === "w" ? "bg-[#a9b2c2]" : "bg-ink")}
+            style={{ width: `${Math.min(1, times[i] / full) * 100}%` }}
+          />
+        </span>
+        {showTime(times[i])}
+      </span>
+    );
+
   const cell = (i: number | undefined) => {
     if (i === undefined) return <span />;
     const { san, color } = plies[i];
-    const type = moves[i]?.type;
-    const marked = type && isExplained(type);
+    const type = moves[i] && markOf(moves[i].type, book.includes(i));
+    const marked = type && isMarked(type);
     return (
       <button
         type="button"
         disabled={!type}
         onClick={() => onPick(i)}
         aria-current={(i === current && !line) || undefined}
-        aria-label={`Move ${moveNumber(plies[i].fen)}, ${san}${marked ? `, ${TYPE_NAME[type]}` : ""}`}
+        aria-label={`Move ${moveNumber(plies[i].fen)}, ${san}${marked ? `, ${TYPE_NAME[type]}` : ""}${times ? `, ${showTime(times[i])}` : ""}`}
         className={cn(
           "flex min-h-11 items-center gap-[5px] rounded-[7px] pr-0.5 pl-1 text-left font-semibold whitespace-nowrap enabled:hover:bg-soft disabled:opacity-50 wide:min-h-[33px]",
           marked && (type === "brilliant" ? "text-brilliant-text" : TYPE_TEXT[type]),
@@ -86,10 +107,12 @@ export function MoveList({ plies, moves, current, line, step, lineLabel, onPick,
       <div ref={list} role="group" aria-label="All moves" className="absolute inset-x-0 top-1.5 bottom-0 overflow-y-auto">
         {rows.map((r) => (
           <Fragment key={r.no}>
-            <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)] items-center">
+            <div className={cn("grid items-center", times ? "grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_3.75rem]" : "grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)]")}>
               <span className="pl-1 text-sm text-muted">{r.no}.</span>
               {cell(r.w)}
               {cell(r.b)}
+              {/* The same times are read out with the moves. */}
+              {times && <div aria-hidden className="px-1 text-xs leading-[15px] text-muted tabular-nums">{time(r.w)}{time(r.b)}</div>}
             </div>
             {line && (r.w === current || r.b === current) && <Line steps={line} step={step} label={lineLabel} onStep={onStep} />}
           </Fragment>

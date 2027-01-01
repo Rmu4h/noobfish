@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { summarize, type Analysis, type KeyMoment } from "@/lib/analysis/analyze";
 import { clockUse, estimateRating, gradeOf, skills, type Grade, type Skill } from "@/lib/analysis/profile";
 import { MOVE_TYPES, type MoveType } from "@/lib/analysis/rules";
-import { readClocks, showClock, startingTime } from "@/lib/chess/clock";
+import { readClocks, showTime, startingTime } from "@/lib/chess/clock";
 import { notate, type ParsedGame } from "@/lib/chess/game";
 import type { GameRecord, Outcome } from "@/lib/chesscom/api";
 import { cn } from "@/lib/utils";
@@ -128,7 +128,7 @@ export function Comparison({ analysis, record, game, side }: { analysis: Analysi
       counts,
       rating: accuracy === null ? null : estimateRating(accuracy, moves, pair),
       skills: skills(analysis, plies, color as Color),
-      clock: time && clocks && clockUse({ analysis, plies, color: color as Color, clocks, base: time.base, lostOnTime: player.result === "timeout" }),
+      clock: time && clocks && clockUse({ analysis, plies, color: color as Color, clocks, ...time, lostOnTime: player.result === "timeout" }),
     };
   });
   const opponent = side === "w" ? record.black.name : record.white.name;
@@ -191,9 +191,9 @@ export function Comparison({ analysis, record, game, side }: { analysis: Analysi
           ))}
           {columns[0].clock && (
             <tr className="h-[34px]">
-              <th scope="row" className={heading}>Time</th>
+              <th scope="row" className={heading}>Time per move</th>
               {columns.map((c) => (
-                <GradeCell key={c.color} grade={c.clock ? c.clock.grade : null}>{c.clock && showClock(c.clock.left)}</GradeCell>
+                <GradeCell key={c.color} grade={c.clock ? c.clock.grade : null}>{c.clock && showTime(c.clock.perMove)}</GradeCell>
               ))}
             </tr>
           )}
@@ -207,7 +207,7 @@ export function Comparison({ analysis, record, game, side }: { analysis: Analysi
           <div><dt>Tactics: </dt><dd>accuracy where a capture, check or promotion was played or was best.</dd></div>
           <div><dt>Strategy: </dt><dd>accuracy in all other moves after the opening.</dd></div>
           <div><dt>Endgame: </dt><dd>accuracy once six or fewer pieces are left, not counting kings and pawns.</dd></div>
-          {columns[0].clock && <div><dt>Time: </dt><dd>the clock at the end. The mark drops with every serious error made on the last 10% of the starting time.</dd></div>}
+          {columns[0].clock && <div><dt>Time per move: </dt><dd>the average from the game’s clock. The mark drops with every serious error made on the last 10% of the starting time, and after a loss on time.</dd></div>}
         </dl>
       </details>
     </>

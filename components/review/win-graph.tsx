@@ -1,9 +1,9 @@
 import type { KeyMoment } from "@/lib/analysis/analyze";
-import type { MoveType } from "@/lib/analysis/rules";
+import type { Mark } from "@/lib/analysis/rules";
 import { MoveTypeIcon } from "../icons";
 
-export const TYPE_NAME: Record<MoveType, string> = {
-  brilliant: "Brilliant", best: "Best", good: "Good", mistake: "Mistake", missed: "Missed chance", blunder: "Blunder",
+export const TYPE_NAME: Record<Mark, string> = {
+  brilliant: "Brilliant", best: "Best", good: "Good", book: "Book move", mistake: "Mistake", missed: "Missed chance", blunder: "Blunder",
 };
 
 /** Winning chances of the reviewed player, with a mark on each key moment. */

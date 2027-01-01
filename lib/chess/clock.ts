@@ -1,4 +1,4 @@
-import type { Ply } from "./game";
+import type { ParsedGame, Ply } from "./game";
 
 /** Starting time in seconds, or null for daily games, which have no running clock. */
 export function startingTime(control: string): { base: number; increment: number } | null {
@@ -14,8 +14,16 @@ export function readClocks(pgn: string, plies: Ply[]): number[] | null {
   return clocks.length === plies.length ? clocks : null;
 }
 
-export function showClock(seconds: number): string {
-  const s = Math.floor(seconds);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}` : `${Math.floor(s / 60)}:${pad(s % 60)}`;
+/** Seconds spent on each move, or null when the game has no complete clock. */
+export function moveTimes(control: string, pgn: string, { plies }: ParsedGame): number[] | null {
+  const time = startingTime(control);
+  const clocks = time && readClocks(pgn, plies);
+  // The increment is added to the clock after the move.
+  return clocks && clocks.map((left, i) => Math.max(0, (clocks[i - 2] ?? time.base) + time.increment - left));
+}
+
+export function showTime(seconds: number): string {
+  if (seconds < 59.95) return `${seconds.toFixed(1)}s`;
+  const s = Math.round(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
