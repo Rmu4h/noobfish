@@ -50,6 +50,7 @@ type BoardProps = {
   arrows?: BoardArrow[];
   /** Squares to highlight, usually the last move. */
   marks?: string[];
+  markColor?: string;
   label: string;
   /** Positions in the order they are played, to animate the moves between them. */
   order?: string[];
@@ -58,7 +59,7 @@ type BoardProps = {
 /** Turning the board around is not a move, so each side gets its own board. */
 export const Board = (props: BoardProps) => <SideBoard key={props.side ?? "w"} {...props} />;
 
-function SideBoard({ fen, side = "w", arrows = [], marks = [], label, order = [] }: BoardProps) {
+function SideBoard({ fen, side = "w", arrows = [], marks = [], markColor = "#FFC42E", label, order = [] }: BoardProps) {
   const { shown, settled } = usePlayback(fen, order);
   const [tracked, setTracked] = useState(() => track(null, shown));
   let now = tracked;
@@ -82,7 +83,7 @@ function SideBoard({ fen, side = "w", arrows = [], marks = [], label, order = []
       <svg viewBox="0 0 800 800" aria-hidden className="absolute inset-0 size-full">
         {marks.map((s) => {
           const [x, y] = xy(s);
-          return <rect key={s} x={x} y={y} width="100" height="100" fill="#FFC42E" opacity=".55" />;
+          return <rect key={s} x={x} y={y} width="100" height="100" fill={markColor} opacity=".55" />;
         })}
         <g fontFamily="'Segoe UI', Arial, sans-serif" fontSize="23" fontWeight="600">
           {ranks.map((n, i) => (

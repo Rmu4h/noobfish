@@ -11,7 +11,7 @@ import { TYPE_NAME } from "./win-graph";
 /** Lines that can be stepped through: the two better moves, and what the explanation talks about. */
 export type LineKey = "best" | "alt" | "why";
 
-/** Moves shown from the position before them, with arrows. */
+/** Moves marked with their own color, on the board and in the list. */
 export const isExplained = (type: MoveType) => type === "blunder" || type === "missed" || type === "mistake" || type === "brilliant";
 
 const MOOD: Record<MoveType, Mood> = { mistake: "think", blunder: "oops", missed: "missed", brilliant: "wow", best: "calm", good: "calm" };
