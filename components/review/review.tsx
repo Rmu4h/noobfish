@@ -1,7 +1,7 @@
 "use client";
 
 import type { Color } from "chess.js";
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { analyzeGame, type Analysis } from "@/lib/analysis/analyze";
 import { startBrowserEngine } from "@/lib/analysis/engine";
 import { moveNumber, type LineStep, type ParsedGame } from "@/lib/chess/game";
@@ -106,46 +106,6 @@ function useAnalysis(record: GameRecord, game: ParsedGame) {
   return { analysis, failed, retry };
 }
 
-/** Resting the mouse this long on the next move plays it on the board. */
-const PEEK_MS = 120;
-
-/** True while the mouse rests on something marked as the next move. */
-function usePeek() {
-  const [peek, setPeek] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const under = useRef<Element | null>(null);
-  const spent = useRef<Element | null>(null);
-  const stop = () => {
-    clearTimeout(timer.current);
-    timer.current = undefined;
-    setPeek(false);
-  };
-  useEffect(() => () => clearTimeout(timer.current), []);
-  return {
-    peek,
-    /** Call when the view changes: what was clicked must be left before it can play the next move. */
-    reset: () => {
-      spent.current = under.current;
-      stop();
-    },
-    handlers: {
-      onPointerMove: (e: PointerEvent) => {
-        // The list also scrolls under a still mouse, which is not a wish to see the next move.
-        if (e.pointerType !== "mouse" || (!e.movementX && !e.movementY)) return;
-        under.current = (e.target as Element).closest("button");
-        if (under.current !== spent.current) spent.current = null;
-        const wanted = !!under.current?.hasAttribute("data-next-move") && !spent.current;
-        if (!wanted) stop();
-        else timer.current ??= setTimeout(() => setPeek(true), PEEK_MS);
-      },
-      onPointerLeave: () => {
-        under.current = spent.current = null;
-        stop();
-      },
-    },
-  };
-}
-
 const squares = (uci: string) => [uci.slice(0, 2), uci.slice(2, 4)];
 
 /** `ply` is remembered on the overview, so the Moves tab returns to it. */
@@ -159,12 +119,7 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
     // A link does not say who is looking, so the first switch tells us which player the visitor is.
     if (!rememberedName()) rememberName((side === "w" ? record.black : record.white).name);
   };
-  const { peek, reset, handlers } = usePeek();
-  const [view, showView] = useState<View>({ tab: "overview", ply: 0, line: null, step: 0 });
-  const setView = (next: View) => {
-    reset();
-    showView(next);
-  };
+  const [view, setView] = useState<View>({ tab: "overview", ply: 0, line: null, step: 0 });
   const [early, setEarly] = useState(false);
 
   const { ply } = view;
@@ -236,6 +191,7 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
   let fen = game.startFen;
   let win = wins[0] ?? 50;
   let marks: string[] = [];
+  let markColor: string | undefined;
   let arrows: BoardArrow[] = [];
   let label = "Starting position";
   const showPly = (i: number) => {
@@ -253,38 +209,31 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
       label = `Position after ${shown.san}`;
       // A line starts either before the played move or after it.
       win = view.line === "alt" && moment?.alt ? mine(moment.alt.win) : line[0].color === played.color ? before : after;
-    } else if (moment) {
-      fen = played.fen;
-      win = before;
-      label = `Position before ${played.san}`;
-      arrows = [
-        ...(moment.alt ? [{ uci: moment.alt.uci, color: ARROW.alt }] : []),
-        ...(moment.best ? [{ uci: moment.best.uci, color: ARROW.best }] : []),
-        { uci: moment.uci, color: `var(--color-${moment.type})`, dashed: !!moment.best },
-      ];
-    } else showPly(ply);
+    } else {
+      showPly(ply);
+      if (moment) {
+        win = after;
+        markColor = `var(--color-${moment.type})`;
+        // The better moves start from the squares before the played one.
+        arrows = [
+          ...(moment.alt ? [{ uci: moment.alt.uci, color: ARROW.alt }] : []),
+          ...(moment.best ? [{ uci: moment.best.uci, color: ARROW.best }] : []),
+        ];
+      }
+    }
   } else if (waiting && analyzed) showPly(analyzed - 1);
   else if (analysis.done && !moments.length && total) showPly(total - 1);
 
-  // Positions in playing order: the game, or the open line from where it leaves the game.
+  // Positions in playing order. A better line first takes the played move back.
   const order = useMemo(
-    () => (line ? [...game.fens.slice(0, line[0].color === played.color ? ply + 1 : ply + 2), ...line.map((s) => s.fen)] : game.fens),
-    [game.fens, line, played.color, ply],
+    () => (line ? [game.fens[ply + 1], ...(line[0].color === played.color ? [played.fen] : []), ...line.map((s) => s.fen)] : game.fens),
+    [game.fens, line, played, ply],
   );
-  const nextStep = line?.[view.step + 1];
-  if (peek && onMoves && (nextStep || (!line && ply + 1 < analyzed))) {
-    arrows = [];
-    if (nextStep) {
-      fen = nextStep.fen;
-      marks = squares(nextStep.uci);
-      label = `Position after ${nextStep.san}`;
-    } else showPly(ply + 1);
-  }
 
   const board = (
     <>
       <PlayerRow player={opponent} color={side === "w" ? "b" : "w"} />
-      <BoardWithBar fen={fen} side={side} marks={marks} arrows={arrows} label={label} win={win} order={order} />
+      <BoardWithBar fen={fen} side={side} marks={marks} markColor={markColor} arrows={arrows} label={label} win={win} order={order} />
       <PlayerRow player={me} color={side} />
     </>
   );
@@ -351,14 +300,13 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
     return (
       <Stage board={board} panel={
         <Panel
-          {...handlers}
           tabs={tabs}
           foot={
             <>
               <Button key="previous" onClick={() => go(-1)} aria-label={line ? "Back one move in this line" : "Previous move"} className="min-h-14 w-15 flex-none px-0">
                 <Icon name="back" />
               </Button>
-              <Button key="next" data-next-move variant="cta" size="lg" className="flex-1 text-[19px]" disabled={stuck} onClick={() => go(1)}>
+              <Button key="next" variant="cta" size="lg" className="flex-1 text-[19px]" disabled={stuck} onClick={() => go(1)}>
                 {line ? (line[view.step + 1] ? "Next in this line" : "Back to the game") : last ? "Back to overview" : stuck ? "Analyzing…" : "Next"}
               </Button>
             </>
