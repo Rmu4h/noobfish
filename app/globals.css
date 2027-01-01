@@ -30,11 +30,15 @@
 
   /* Below this width the board and the panel stack. */
   --breakpoint-wide: 901px;
+  /* From this width the side menu has room for its labels. */
+  --breakpoint-full: 1200px;
 }
 
 @layer base {
   body {
     --ring: #2463eb;
+    /* Space at the sides of the page. */
+    --gutter: clamp(8px, 2vw, 32px);
     @apply bg-page font-sans text-base leading-normal text-on;
     transition:
       background-color 0.35s ease,

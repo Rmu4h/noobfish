@@ -40,7 +40,7 @@ function MoveRow({ color, dashed, label, san, win, pressed, onClick }: {
       </svg>
     </>
   );
-  const row = "flex min-h-11 w-full items-center gap-3 rounded-[10px] border-[1.5px] px-2.5 text-left";
+  const row = "flex min-h-11 w-full items-center gap-3 rounded-[10px] wide:min-h-9 border-[1.5px] px-2.5 text-left";
   if (!onClick) return <div className={cn(row, "border-transparent")}>{body}</div>;
   return (
     <button type="button" onClick={onClick} aria-pressed={pressed} className={cn(row, pressed ? "border-best bg-[#eef8f2]" : "border-control bg-white hover:border-ink")}>
@@ -80,7 +80,7 @@ export function MoveDetails({ ply, result, moment, opponent, before, after, mine
     <>
       <div aria-live="polite">
         {shown ? (
-          <FishSays mood="calm" size={80}>
+          <FishSays mood="calm" size={80} compact>
             <div className="flex items-center gap-1.5 font-bold">
               <MoveTypeIcon type={line === "best" ? "best" : "good"} size={20} />
               {line === "best" ? "Best line" : "Also good"} · from move {no}
@@ -92,7 +92,7 @@ export function MoveDetails({ ply, result, moment, opponent, before, after, mine
             </p>
           </FishSays>
         ) : (
-          <FishSays mood={opponent && MOOD[type] !== "calm" && type !== "brilliant" ? "wow" : opponent ? "calm" : MOOD[type]} size={80}>
+          <FishSays mood={opponent && MOOD[type] !== "calm" && type !== "brilliant" ? "wow" : opponent ? "calm" : MOOD[type]} size={80} compact>
             <div className="flex items-center gap-1.5 font-bold">
               <MoveTypeIcon type={type} size={20} />
               {TYPE_NAME[type]} · move {no}
@@ -115,7 +115,7 @@ export function MoveDetails({ ply, result, moment, opponent, before, after, mine
         <MoveRow color={`var(--color-${type})`} dashed={!!best && isExplained(type)} label={opponent ? "Their move" : "Your move"} san={ply.san} win={after} />
         {moment?.only && <p className="px-2.5 text-[15px] text-muted">Only good move in this position.</p>}
         {why && why.line.length > 0 && (
-          <Button className="min-h-11" onClick={() => onLine("why")}>
+          <Button className="min-h-11 wide:min-h-10" onClick={() => onLine("why")}>
             {line === "why" && steps ? "Close this line" : showsBetter ? "Show me how" : "Show me what happens next"}
           </Button>
         )}
