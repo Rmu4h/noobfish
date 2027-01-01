@@ -1,7 +1,7 @@
 "use client";
 
 import type { Color } from "chess.js";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { analyzeGame, type Analysis } from "@/lib/analysis/analyze";
 import { startBrowserEngine } from "@/lib/analysis/engine";
 import { moveNumber, type LineStep, type ParsedGame } from "@/lib/chess/game";
@@ -106,6 +106,46 @@ function useAnalysis(record: GameRecord, game: ParsedGame) {
   return { analysis, failed, retry };
 }
 
+/** Resting the mouse this long on the next move plays it on the board. */
+const PEEK_MS = 120;
+
+/** True while the mouse rests on something marked as the next move. */
+function usePeek() {
+  const [peek, setPeek] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const under = useRef<Element | null>(null);
+  const spent = useRef<Element | null>(null);
+  const stop = () => {
+    clearTimeout(timer.current);
+    timer.current = undefined;
+    setPeek(false);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return {
+    peek,
+    /** Call when the view changes: what was clicked must be left before it can play the next move. */
+    reset: () => {
+      spent.current = under.current;
+      stop();
+    },
+    handlers: {
+      onPointerMove: (e: PointerEvent) => {
+        // The list also scrolls under a still mouse, which is not a wish to see the next move.
+        if (e.pointerType !== "mouse" || (!e.movementX && !e.movementY)) return;
+        under.current = (e.target as Element).closest("button");
+        if (under.current !== spent.current) spent.current = null;
+        const wanted = !!under.current?.hasAttribute("data-next-move") && !spent.current;
+        if (!wanted) stop();
+        else timer.current ??= setTimeout(() => setPeek(true), PEEK_MS);
+      },
+      onPointerLeave: () => {
+        under.current = spent.current = null;
+        stop();
+      },
+    },
+  };
+}
+
 const squares = (uci: string) => [uci.slice(0, 2), uci.slice(2, 4)];
 
 /** `ply` is remembered on the overview, so the Moves tab returns to it. */
@@ -119,7 +159,12 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
     // A link does not say who is looking, so the first switch tells us which player the visitor is.
     if (!rememberedName()) rememberName((side === "w" ? record.black : record.white).name);
   };
-  const [view, setView] = useState<View>({ tab: "overview", ply: 0, line: null, step: 0 });
+  const { peek, reset, handlers } = usePeek();
+  const [view, showView] = useState<View>({ tab: "overview", ply: 0, line: null, step: 0 });
+  const setView = (next: View) => {
+    reset();
+    showView(next);
+  };
   const [early, setEarly] = useState(false);
 
   const { ply } = view;
@@ -171,8 +216,12 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
   });
 
   // The page takes the color of a blunder or a brilliant move, but not of the better line.
+  // An opponent's blunder gets a softer color, so bright red always means your own.
   const type = onMoves ? result.type : null;
-  const tone = (type === "blunder" || type === "brilliant") && (!line || view.line === "why") ? type : null;
+  const tone =
+    (type === "blunder" || type === "brilliant") && (!line || view.line === "why")
+      ? type === "blunder" && played.color !== side ? "opponent-blunder" : type
+      : null;
   useEffect(() => {
     if (!tone) return;
     document.body.dataset.tone = tone;
@@ -217,10 +266,25 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
   } else if (waiting && analyzed) showPly(analyzed - 1);
   else if (analysis.done && !moments.length && total) showPly(total - 1);
 
+  // Positions in playing order: the game, or the open line from where it leaves the game.
+  const order = useMemo(
+    () => (line ? [...game.fens.slice(0, line[0].color === played.color ? ply + 1 : ply + 2), ...line.map((s) => s.fen)] : game.fens),
+    [game.fens, line, played.color, ply],
+  );
+  const nextStep = line?.[view.step + 1];
+  if (peek && onMoves && (nextStep || (!line && ply + 1 < analyzed))) {
+    arrows = [];
+    if (nextStep) {
+      fen = nextStep.fen;
+      marks = squares(nextStep.uci);
+      label = `Position after ${nextStep.san}`;
+    } else showPly(ply + 1);
+  }
+
   const board = (
     <>
       <PlayerRow player={opponent} color={side === "w" ? "b" : "w"} />
-      <BoardWithBar fen={fen} side={side} marks={marks} arrows={arrows} label={label} win={win} />
+      <BoardWithBar fen={fen} side={side} marks={marks} arrows={arrows} label={label} win={win} order={order} />
       <PlayerRow player={me} color={side} />
     </>
   );
@@ -287,13 +351,14 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
     return (
       <Stage board={board} panel={
         <Panel
+          {...handlers}
           tabs={tabs}
           foot={
             <>
               <Button key="previous" onClick={() => go(-1)} aria-label={line ? "Back one move in this line" : "Previous move"} className="min-h-14 w-15 flex-none px-0">
                 <Icon name="back" />
               </Button>
-              <Button key="next" variant="cta" size="lg" className="flex-1 text-[19px]" disabled={stuck} onClick={() => go(1)}>
+              <Button key="next" data-next-move variant="cta" size="lg" className="flex-1 text-[19px]" disabled={stuck} onClick={() => go(1)}>
                 {line ? (line[view.step + 1] ? "Next in this line" : "Back to the game") : last ? "Back to overview" : stuck ? "Analyzing…" : "Next"}
               </Button>
             </>

@@ -1,6 +1,8 @@
 import type { MoveType } from "@/lib/analysis/rules";
 
 const LINES = {
+  review: "M12 5v14M5 12h14",
+  find: "M10.5 4.5a6 6 0 1 0 0 12a6 6 0 1 0 0-12M15 15l5 5",
   cup: "M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4ZM16 10h2a2.5 2.5 0 0 1 0 5h-2M8 3v3M12 3v3",
   back: "M15 5l-7 7 7 7",
   forward: "M5 12h14M13 6l6 6-6 6",
