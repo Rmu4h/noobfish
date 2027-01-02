@@ -2,7 +2,7 @@ import type { KeyMoment, MoveResult, Suggestion } from "@/lib/analysis/analyze";
 import { markOf, type Mark, type MoveType } from "@/lib/analysis/rules";
 import { moveNumber, notate, type LineStep, type Ply } from "@/lib/chess/game";
 import { cn } from "@/lib/utils";
-import { ARROW } from "../board";
+import { ARROW } from "@/lib/arrow";
 import { FishSays, type Mood } from "../fish";
 import { MoveTypeIcon } from "../icons";
 import { Button } from "../ui/button";
