@@ -1,8 +1,9 @@
+import { Chess } from "chess.js";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { analyzeGame } from "@/lib/analysis/analyze";
 import type { UciEngine } from "@/lib/analysis/engine";
-import { parsePgn } from "@/lib/chess/game";
-import { BLUNDER_EXAMPLES, BRILLIANT_EXAMPLES, MISS_EXAMPLES, readExample, REVIEW_EXAMPLES } from "@/lib/examples";
+import { parsePgn, uciOf } from "@/lib/chess/game";
+import { BLUNDER_EXAMPLES, BRILLIANT_EXAMPLES, MATE_PUZZLES, MISS_EXAMPLES, readExample, REVIEW_EXAMPLES } from "@/lib/examples";
 import { sacrificeAccepted } from "@/lib/chess/material";
 import { startNodeEngine } from "./helpers";
 
@@ -41,4 +42,9 @@ test("the unmarked mate in the brilliant guide is a sacrifice and ends in checkm
   expect(sacrificeAccepted(readExample(BRILLIANT_EXAMPLES.winning).fen, played[0].uci)?.san).toBe("Rxg8");
   expect(played.at(-1)!.san).toBe("Nf7#");
   expect(readExample(BRILLIANT_EXAMPLES.queen).played.at(-1)!.san).toBe("Nd5#");
+});
+
+test.each(MATE_PUZZLES)("the puzzle $fen has exactly one mate in one", ({ fen, mate }) => {
+  const mates = new Chess(fen).moves({ verbose: true }).filter((m) => m.san.endsWith("#"));
+  expect(mates.map(uciOf)).toEqual([mate]);
 });

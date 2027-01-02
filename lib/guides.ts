@@ -44,4 +44,10 @@ export const GUIDES = {
     description: "We checked 389,683 big mistakes in Lichess games. Opponents failed to punish one in three. See the rate for your rating.",
     published: "2027-01-02",
   },
+  mates: {
+    path: "/learn/missed-mate-in-one",
+    title: "How often do chess players miss a mate in one?",
+    description: "We found 37,605 mates in one in Lichess games. Players missed 32% of them. See the rate for your rating, and try three that strong players missed.",
+    published: "2027-01-02",
+  },
 } satisfies Record<string, ArticleInfo>;
