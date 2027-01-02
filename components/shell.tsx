@@ -36,6 +36,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </a>
         )}
         <span className="hidden flex-1 wide:block" />
+        <Link href="/learn" className={`${item} hidden text-on-muted full:flex`}>Guides</Link>
         <Link href="/privacy" className={`${item} hidden text-on-muted full:flex`}>Privacy</Link>
         <Link href="/licenses" className={`${item} hidden text-on-muted full:flex`}>Licenses</Link>
       </nav>
@@ -44,6 +45,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <footer className={`${wrap} flex flex-wrap items-center gap-x-5.5 pt-5 pb-4.5 text-[15px] text-on-muted`}>
           <span className="mr-auto">Not affiliated with Chess.com or Stockfish.</span>
           {SITE.donateUrl && <a href={SITE.donateUrl} className={`${small} wide:hidden`}>Buy a coffee</a>}
+          <Link href="/learn" className={`${small} full:hidden`}>Guides</Link>
           <Link href="/privacy" className={`${small} full:hidden`}>Privacy</Link>
           <Link href="/licenses" className={`${small} full:hidden`}>Licenses</Link>
         </footer>
