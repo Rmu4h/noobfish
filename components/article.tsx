@@ -40,7 +40,7 @@ export function Article({ info, cta, checked = "Example positions were checked w
         <LinkForm inline />
       </section>
       <nav aria-label="More guides">
-        <h2 className="text-xl">More guides</h2>
+        <h2 className="text-xl"><Link href="/learn" className="text-ink no-underline hover:underline">More guides</Link></h2>
         <ul className="mt-1">
           {others.map((g) => (
             <li key={g.path}>
