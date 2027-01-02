@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { analyzeGame } from "@/lib/analysis/analyze";
 import type { UciEngine } from "@/lib/analysis/engine";
 import { parsePgn } from "@/lib/chess/game";
-import { MISS_EXAMPLES, readExample } from "@/lib/examples";
+import { BLUNDER_EXAMPLES, MISS_EXAMPLES, readExample } from "@/lib/examples";
 import { startNodeEngine } from "./helpers";
 
 let engine: UciEngine;
@@ -11,7 +11,7 @@ beforeAll(async () => {
 });
 afterAll(() => engine.quit());
 
-test.each(Object.entries(MISS_EXAMPLES))("the article example %s is what the article says", async (_, source) => {
+test.each(Object.entries({ ...MISS_EXAMPLES, ...BLUNDER_EXAMPLES }))("the article example %s is what the article says", async (_, source) => {
   const game = parsePgn(source.pgn);
   const analysis = await analyzeGame(game, engine);
   const last = game.plies.length - 1;
