@@ -87,6 +87,24 @@ export const BRILLIANT_EXAMPLES = {
   },
 } satisfies Record<string, Source>;
 
+/** Two moments of one invented game: 1. e4 e5 2. Nf3 d6 3. Bc4 Bg4 4. Nc3 g6 and so on, won by White on move 28. */
+export const REVIEW_EXAMPLES = {
+  fork: {
+    pgn: '[SetUp "1"]\n[FEN "1r1q1rk1/2p2p1p/2pbn1p1/4p2P/p1N1P3/P2P1Q2/1PP2PP1/R1B1K2R b KQ - 0 17"]\n\n17... Nd4 18. Qg3',
+    type: "blunder",
+    wins: [71, 69, 31],
+    better: ["f3d1", "g6g5", "c1e3"],
+    next: ["d4c2", "e1e2", "c2a1"],
+  },
+  queen: {
+    pgn: '[SetUp "1"]\n[FEN "1r1qrbk1/2p4p/2p3PR/4N2Q/p3Pp2/P2P4/1P3PP1/n1B2K2 b - - 0 24"]\n\n24... Qxd3+ 25. Kg1',
+    type: "missed",
+    wins: [20, 97, 42],
+    better: ["e5d3"],
+    next: ["e8e5"],
+  },
+} satisfies Record<string, Source>;
+
 export type Example = {
   fen: string;
   color: Color;

@@ -26,4 +26,16 @@ export const GUIDES = {
     description: "A brilliant move gives up a piece and still works. Play through a sacrifice that earns the label, one that fails, and one that misses out.",
     published: "2027-01-02",
   },
+  review: {
+    path: "/learn/how-to-review-your-chess-games",
+    title: "How to review your chess games",
+    description: "Five steps for reviewing a chess game for free, shown on one game with two turning points you can play through.",
+    published: "2027-01-02",
+  },
+  method: {
+    path: "/learn/how-noobfish-works",
+    title: "How NoobFish reviews a game",
+    description: "The engine settings, the winning chance formula and the limits behind every label, with the numbers the site uses.",
+    published: "2027-01-02",
+  },
 } satisfies Record<string, ArticleInfo>;
