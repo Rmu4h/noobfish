@@ -7,6 +7,8 @@
   "assets": { "directory": "./out", "not_found_handling": "404-page", "run_worker_first": ["/api/*"] },
   // The site lives on noobfish.com only, so search engines never see a second copy.
   "workers_dev": false,
+  // Previews of branches keep their links. Without this line they are switched off together with workers.dev.
+  "preview_urls": true,
   // Cloudflare builds a preview of every other branch and needs this block, even empty.
   "previews": {}
 }

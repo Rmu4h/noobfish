@@ -16,6 +16,7 @@ chess.js for rules, Stockfish 19 lite (WASM) in a Web Worker, Dexie for IndexedD
 
 ## Structure
 - `app/` pages. `/game` serves every `/game/live/<id>` address (see `public/_redirects`)
+- `app/learn/` guides for search visitors: list them in `lib/guides.ts`, put their positions in `lib/examples.ts` (checked by a test)
 - `components/` UI; `components/review/` the review screens; `components/ui/` shadcn-style primitives
 - `lib/analysis/` engine, classification rules, explanations
 - `lib/chess/` positions, material and opening book (rebuilt by `scripts/build-book.mjs`); `lib/chesscom/` links and the official API; `lib/store.ts` browser storage; `lib/sound.ts` move sounds (files in `public/sounds/`)
