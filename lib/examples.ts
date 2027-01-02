@@ -8,7 +8,7 @@ type Source = {
   type: MoveType;
   /** Winning chances of the player who moved: before the opponent's last move, before this one, and after it. */
   wins: [number, number, number];
-  /** UCI moves from the same position. */
+  /** UCI moves from the same position. After a good move: another reply to it, or nothing. */
   better: string[];
   /** What follows the played move. */
   next: string[];
@@ -60,6 +60,30 @@ export const BLUNDER_EXAMPLES = {
     wins: [50, 50, 3],
     better: ["e7e8", "e5f6", "e8f8", "e6e7", "f8e8", "f6e6"],
     next: ["e5d6", "d8e8", "e6e7", "e8f7", "d6d7", "f7g6", "e7e8q"],
+  },
+} satisfies Record<string, Source>;
+
+export const BRILLIANT_EXAMPLES = {
+  queen: {
+    pgn: "1. e4 e5 2. Nf3 d6 3. Bc4 Bg4 4. Nc3 g6 5. Nxe5",
+    type: "brilliant",
+    wins: [54, 70, 71],
+    better: ["f3e5", "d6e5", "d1g4"],
+    next: ["g4d1", "c4f7", "e8e7", "c3d5"],
+  },
+  guarded: {
+    pgn: "1. e4 e5 2. Nf3 d6 3. Bc4 Bg4 4. Nc3 Nc6 5. Nxe5",
+    type: "blunder",
+    wins: [54, 54, 17],
+    better: ["h2h3", "g4f3", "d1f3"],
+    next: ["c6e5"],
+  },
+  winning: {
+    pgn: '[SetUp "1"]\n[FEN "r4rk1/ppp3pp/7N/8/2Q5/8/PP1q1PPP/6K1 b - - 0 26"]\n\n26... Kh8 27. Qg8+',
+    type: "best",
+    wins: [100, 100, 100],
+    better: [],
+    next: ["f8g8", "h6f7"],
   },
 } satisfies Record<string, Source>;
 

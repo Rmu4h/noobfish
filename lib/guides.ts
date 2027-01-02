@@ -20,4 +20,10 @@ export const GUIDES = {
     description: "Free Chess.com accounts get one full game review a day. What still works after that, and three free ways to check the rest of your games.",
     published: "2027-01-02",
   },
+  brilliant: {
+    path: "/learn/brilliant-move-in-chess",
+    title: "What is a brilliant move in chess?",
+    description: "A brilliant move gives up a piece and still works. Play through a sacrifice that earns the label, one that fails, and one that misses out.",
+    published: "2027-01-02",
+  },
 } satisfies Record<string, ArticleInfo>;
