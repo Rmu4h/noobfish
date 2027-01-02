@@ -24,7 +24,8 @@ test.each(all)("the article example %s is what the article says", async (_, sour
   expect(analysis.moves[last].type).toBe(source.type);
   const wins = analysis.wins.slice(-3).map((w) => (color === "w" ? w : 100 - w));
   // The engine's number moves a little with the time it gets.
-  source.wins.forEach((win, i) => expect(Math.abs(wins[i] - win)).toBeLessThanOrEqual(5));
+  // In a decided position it moves more: a forced win climbs from about 92 to 100 as the search gets deeper.
+  source.wins.forEach((win, i) => expect(Math.abs(wins[i] - win)).toBeLessThanOrEqual(win > 90 || win < 10 ? 10 : 5));
 
   const example = readExample(source);
   expect(example.better).toHaveLength(source.better.length);
