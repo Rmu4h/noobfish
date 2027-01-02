@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Article } from "@/components/article";
+import { count, percent, RateChart } from "@/components/rate-chart";
 import { RULES } from "@/lib/analysis/rules";
 import { GUIDES } from "@/lib/guides";
 
@@ -17,8 +18,6 @@ export const metadata: Metadata = {
 const link = "underline hover:decoration-2";
 const cell = "border-b border-line py-2.5 pr-3 align-top";
 const number = `${cell} text-right tabular-nums`;
-const count = (n: number) => n.toLocaleString("en-US");
-const percent = (part: number, whole: number) => Math.round((100 * part) / whole);
 
 /** One side of one game counts as one player. */
 type Row = { time: string; rating: string; players: number; chances: number; missed: number };
@@ -40,8 +39,6 @@ const BANDS = [...new Set(MAIN.map((r) => r.rating))].map((rating) => {
   const of = (time: string) => rows.find((r) => r.time === time)!;
   return { rating: rating.replace("-", "–").replace("under", "Under"), ...sum(rows), blitz: of("Blitz"), rapid: of("Rapid") };
 });
-/** The axis ends here, so that the longest bar leaves room for its number. */
-const SCALE = 55;
 
 export default function Study() {
   const first = BANDS[0];
@@ -56,26 +53,11 @@ export default function Study() {
       </p>
 
       <h2>The stronger the player, the fewer chances slip by</h2>
-      <figure>
-        <figcaption className="mb-3 text-base">
-          <span className="font-semibold">Chances missed, by rating</span>
-          <span className="block text-muted">Share of the opponent’s big mistakes that went unpunished. Lichess blitz and rapid ratings.</span>
-        </figcaption>
-        <ul className="flex flex-col">
-          {BANDS.map((b) => (
-            <li key={b.rating} className="group relative flex items-center gap-3 py-1.5">
-              <span className="w-24 flex-none text-[15px]">{b.rating}</span>
-              <span className="flex flex-1 items-center gap-2">
-                <span className="h-5 flex-none rounded-r-[4px] bg-missed group-hover:brightness-125" style={{ width: `${(percent(b.missed, b.chances) / SCALE) * 100}%` }} />
-                <span className="text-[15px] font-semibold tabular-nums">{percent(b.missed, b.chances)}%</span>
-              </span>
-              <span aria-hidden className="pointer-events-none absolute top-full right-0 z-10 hidden rounded-lg border border-edge bg-white px-3 py-2 text-[15px] shadow-md group-hover:block">
-                <strong>{count(b.missed)}</strong> missed of {count(b.chances)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </figure>
+      <RateChart
+        title="Chances missed, by rating"
+        note="Share of the opponent’s big mistakes that went unpunished. Lichess blitz and rapid ratings."
+        rows={BANDS.map((b) => ({ name: b.rating, part: b.missed, whole: b.chances }))}
+      />
       <p>
         Players under 800 miss {percent(first.missed, first.chances)}% of their chances. At 2400 and above it is{" "}
         {percent(last.missed, last.chances)}%. The rate falls at every step in between, but it never gets close to zero. Even
@@ -87,7 +69,8 @@ export default function Study() {
         A player rated 1200 to 1399 gets {(middle.chances / middle.players).toFixed(1)} chances in an average game and misses{" "}
         {(middle.missed / middle.players).toFixed(1)} of them. Under 800 it is {(first.missed / first.players).toFixed(1)} missed
         chances a game. So if you are not sure where to look in your last game, look at the moves right after your
-        opponent’s mistakes. You will often find something.
+        opponent’s mistakes. You will often find something. The plainest case is{" "}
+        <Link className={link} href={GUIDES.mates.path}>a missed mate in one</Link>.
       </p>
 
       <h2>Does more time help?</h2>

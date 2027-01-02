@@ -1,0 +1,14 @@
+group,name,mates,missed
+clock,1 to 3 minutes,11257,3371
+clock,10 to 29 seconds,3195,1113
+clock,3 minutes and up,18278,5777
+clock,30 to 59 seconds,3426,1110
+clock,under 10 seconds,1447,565
+clock,unknown,2,1
+piece,bishop,1484,688
+piece,king,23,17
+piece,knight,1284,502
+piece,more than one piece,3175,750
+piece,pawn,1175,395
+piece,queen,21838,7181
+piece,rook,8626,2404

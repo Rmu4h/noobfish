@@ -105,6 +105,21 @@ export const REVIEW_EXAMPLES = {
   },
 } satisfies Record<string, Source>;
 
+export type MatePuzzle = {
+  fen: string;
+  /** The only mating move, UCI. */
+  mate: string;
+  rating: number;
+  time: "blitz" | "rapid";
+};
+
+/** Real positions from the Lichess games behind /learn/missed-mate-in-one. The player to move chose another move. */
+export const MATE_PUZZLES: MatePuzzle[] = [
+  { fen: "r1bq1n1k/pp3Q1B/4p2P/2ppb1p1/8/2P1P1B1/PP3P2/R3K2R w KQ - 3 23", mate: "f7g8", rating: 2295, time: "rapid" },
+  { fen: "3r2k1/1p3pp1/2p3p1/8/r1b3R1/4B3/1bPN1P1P/3K2R1 b - - 7 32", mate: "a4a1", rating: 2705, time: "blitz" },
+  { fen: "2k5/2p2p2/2b5/P6p/1P3p1P/2P4K/2r5/8 b - - 0 35", mate: "c6d7", rating: 2413, time: "blitz" },
+];
+
 export type Example = {
   fen: string;
   color: Color;
