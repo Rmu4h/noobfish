@@ -1,6 +1,7 @@
 import type { Color } from "chess.js";
 import { moveNumber, type ParsedGame } from "@/lib/chess/game";
 import type { Analysis } from "./analyze";
+import { averageAccuracy, showAccuracy } from "./rules";
 
 export type Skill = "opening" | "tactics" | "strategy" | "endgame";
 
@@ -26,7 +27,7 @@ export function skills(analysis: Analysis, plies: ParsedGame["plies"], color: Co
     if (isForcing(ply.san) || isForcing(move.best?.san)) found.tactics.push(move.accuracy);
     else if (!opening) found.strategy.push(move.accuracy);
   });
-  const average = (list: number[]) => (list.length < MIN_MOVES ? null : list.reduce((a, b) => a + b, 0) / list.length);
+  const average = (list: number[]) => (list.length < MIN_MOVES ? null : showAccuracy(list.reduce((a, b) => a + b, 0) / list.length));
   return {
     opening: average(found.opening),
     tactics: average(found.tactics),
@@ -37,12 +38,12 @@ export function skills(analysis: Analysis, plies: ParsedGame["plies"], color: Co
 
 export type Grade = "great" | "good" | "shaky" | "weak";
 
-/** Set between the quartiles of the games described at RATING_LINE. */
+/** The quartiles of 112 players in 56 rated Chess.com games, rated 300 to 2300. */
 const GRADES: Record<Skill, [great: number, good: number, shaky: number]> = {
-  opening: [95, 90, 82],
-  tactics: [94, 88, 80],
-  strategy: [92, 86, 76],
-  endgame: [95, 90, 78],
+  opening: [87, 81, 70],
+  tactics: [84, 76, 60],
+  strategy: [82, 71, 59],
+  endgame: [95, 87, 66],
 };
 
 export function gradeOf(skill: Skill, accuracy: number): Grade {
@@ -73,7 +74,7 @@ export function clockUse(o: {
 }
 
 /**
- * Accuracy of this site's own analysis against the players' ratings in 68 rated Lichess games
+ * Average move accuracy of this site's own analysis, before showAccuracy, against the players' ratings in 68 rated Lichess games
  * (136 players rated 900 to 2500, correlation 0.61): accuracy = 74.3 + 0.00874 × rating.
  */
 const RATING_LINE = { base: 74.3, slope: 0.00874 };
@@ -87,6 +88,6 @@ const MIN_RATED_MOVES = 10;
  */
 export function estimateRating(accuracy: number, moves: number, pairRating: number): number | null {
   if (moves < MIN_RATED_MOVES) return null;
-  const typical = Math.min(2800, Math.max(200, toChesscom((accuracy - RATING_LINE.base) / RATING_LINE.slope)));
+  const typical = Math.min(2800, Math.max(200, toChesscom((averageAccuracy(accuracy) - RATING_LINE.base) / RATING_LINE.slope)));
   return Math.round((typical + pairRating) / 2 / 50) * 50;
 }

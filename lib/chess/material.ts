@@ -5,7 +5,7 @@ export const VALUE: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9
 export const other = (c: Color): Color => (c === "w" ? "b" : "w");
 
 /** Material the side to move wins by starting captures on one square (never negative). */
-function exchange(chess: Chess, square: Square): number {
+export function exchange(chess: Chess, square: Square): number {
   const target = chess.get(square);
   if (!target) return 0;
   const captures = chess.moves({ verbose: true }).filter((m) => m.to === square && m.captured);
@@ -71,20 +71,20 @@ export function sacrificeAccepted(fen: string, uci: string): Move | null {
   return hadChoice ? offer.reply : null;
 }
 
-/** Enemy pieces a piece on `from` attacks and that are worth attacking. */
-export function forkTargets(fen: string, from: Square): PieceSymbol[] {
+/** Enemy pieces a piece on `from` attacks and that are worth attacking, most valuable first. */
+export function attackTargets(fen: string, from: Square): { type: PieceSymbol; square: Square }[] {
   const chess = new Chess(fen);
   const piece = chess.get(from);
   if (!piece) return [];
-  // The forking piece must not simply be lost.
+  // The attacking piece must not simply be lost.
   if (chess.turn() !== piece.color && exchange(chess, from) > 0) return [];
-  const targets: PieceSymbol[] = [];
+  const targets: { type: PieceSymbol; square: Square }[] = [];
   for (const row of chess.board())
     for (const p of row) {
       if (!p || p.color === piece.color || p.type === "p") continue;
       if (!chess.attackers(p.square, piece.color).includes(from)) continue;
       const loose = chess.attackers(p.square, p.color).length === 0;
-      if (p.type === "k" || VALUE[p.type] > VALUE[piece.type] || loose) targets.push(p.type);
+      if (p.type === "k" || VALUE[p.type] > VALUE[piece.type] || loose) targets.push({ type: p.type, square: p.square });
     }
-  return targets.sort((a, b) => VALUE[b] - VALUE[a]);
+  return targets.sort((a, b) => VALUE[b.type] - VALUE[a.type]);
 }

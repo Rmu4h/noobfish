@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Analysis } from "@/lib/analysis/analyze";
 import { clockUse, estimateRating, gradeOf, skills } from "@/lib/analysis/profile";
-import type { MoveType } from "@/lib/analysis/rules";
+import { showAccuracy, type MoveType } from "@/lib/analysis/rules";
 import { moveTimes, readClocks, showTime, startingTime } from "@/lib/chess/clock";
 import { parsePgn } from "@/lib/chess/game";
 
@@ -32,7 +32,7 @@ test("tells how long each move took", () => {
 
 test("averages each skill and stays silent without enough moves", () => {
   const white = skills(analysis, plies, "w");
-  expect(white.opening).toBe(65);
+  expect(white.opening).toBeCloseTo(showAccuracy(65), 6);
   expect(white).toMatchObject({ tactics: null, strategy: null, endgame: null });
 });
 
