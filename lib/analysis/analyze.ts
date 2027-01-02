@@ -3,7 +3,7 @@ import { moveNumber, playLine, uciOf, type LineStep, type ParsedGame } from "@/l
 import { sacrificeAccepted } from "@/lib/chess/material";
 import type { Engine, EngineLine, SearchOptions } from "./engine";
 import { explainBrilliant, explainMistake } from "./explain";
-import { classify, isKeyType, moveAccuracy, RULES, type KeyType, type MoveType } from "./rules";
+import { classify, isKeyType, moveAccuracy, RULES, showAccuracy, type KeyType, type MoveType } from "./rules";
 
 export type Suggestion = {
   san: string;
@@ -119,8 +119,8 @@ export async function analyzeGame(
   for (let i = 0; i < plies.length; i++) {
     await evaluate(i + 1, SCAN);
     let verdict = judge(i);
-    if (isKeyType(verdict.type)) {
-      // Confirm with a deeper search before telling anyone they blundered.
+    if (isKeyType(verdict.type) || verdict.type === "mistake") {
+      // Confirm with a deeper search before telling anyone they went wrong, or how badly.
       await evaluate(i, CHECK);
       await evaluate(i + 1, { ...CHECK, lines: 1 });
       verdict = judge(i);
@@ -167,8 +167,7 @@ export async function analyzeGame(
         after: winAfter,
         best,
         alt: best && close && second.moves[0] !== ply.uci ? suggest(ply.fen, second) : null,
-        // Mistakes only get the one-line scan, which says nothing about other moves.
-        only: type !== "mistake" && !close,
+        only: !close,
         why: explanation.why,
         line: explanation.line,
       });
@@ -187,6 +186,6 @@ export function summarize(analysis: Analysis, plies: ParsedGame["plies"], color:
   const own = analysis.moves.filter((_, i) => plies[i].color === color);
   const counts: Record<MoveType, number> = { brilliant: 0, best: 0, good: 0, mistake: 0, missed: 0, blunder: 0 };
   own.forEach((m) => counts[m.type]++);
-  const accuracy = own.length ? own.reduce((sum, m) => sum + m.accuracy, 0) / own.length : null;
+  const accuracy = own.length ? showAccuracy(own.reduce((sum, m) => sum + m.accuracy, 0) / own.length) : null;
   return { counts, accuracy };
 }

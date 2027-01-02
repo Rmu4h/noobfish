@@ -4,7 +4,7 @@ import type { GameRecord } from "./chesscom/api";
 import type { GameRef } from "./chesscom/link";
 
 /** Raise when the rules or explanations change, so old reviews are redone. */
-const RULES_VERSION = 3;
+const RULES_VERSION = 4;
 
 class Store extends Dexie {
   games!: Table<GameRecord, [string, string]>;

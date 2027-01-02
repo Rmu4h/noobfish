@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { parseInfo } from "@/lib/analysis/engine";
-import { classify, cpToWin, moveAccuracy } from "@/lib/analysis/rules";
+import { averageAccuracy, classify, cpToWin, moveAccuracy, showAccuracy } from "@/lib/analysis/rules";
 import { sacrificeAccepted } from "@/lib/chess/material";
 
 type Input = Parameters<typeof classify>[0];
@@ -15,6 +15,9 @@ describe("classify", () => {
     [{ winAfter: 35 }, "blunder"],
     [{ winEarlier: 30, winAfter: 35 }, "missed"],
     [{ winEarlier: null, winAfter: 35 }, "blunder"],
+    // The opponent's gift is not only missed: the player ends up far worse than before it.
+    [{ winEarlier: 44, winBefore: 96, winAfter: 8 }, "blunder"],
+    [{ winEarlier: 44, winBefore: 96, winAfter: 40 }, "missed"],
     [{ isBest: true, winAfter: 60, winBefore: 60, isSacrifice: (): boolean => true }, "brilliant"],
     [{ isBest: true, winBefore: 95, winAfter: 95, isSacrifice: (): boolean => true }, "best"],
     [{ isBest: true, winBefore: 20, winAfter: 20, isSacrifice: (): boolean => true }, "best"],
@@ -26,6 +29,12 @@ test("win chance and accuracy formulas", () => {
   expect(cpToWin(100)).toBeCloseTo(59.1, 1);
   expect(moveAccuracy(0)).toBeCloseTo(100, 3);
   expect(moveAccuracy(100)).toBe(0);
+});
+
+test("the shown accuracy is stricter than the average, and perfect play stays 100", () => {
+  expect([showAccuracy(0), showAccuracy(100)]).toEqual([0, 100]);
+  expect(showAccuracy(87)).toBeCloseTo(72.6, 1);
+  expect(averageAccuracy(showAccuracy(87))).toBeCloseTo(87, 6);
 });
 
 test("engine output", () => {
