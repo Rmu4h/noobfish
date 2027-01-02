@@ -2,7 +2,8 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { analyzeGame } from "@/lib/analysis/analyze";
 import type { UciEngine } from "@/lib/analysis/engine";
 import { parsePgn } from "@/lib/chess/game";
-import { BLUNDER_EXAMPLES, MISS_EXAMPLES, readExample } from "@/lib/examples";
+import { BLUNDER_EXAMPLES, BRILLIANT_EXAMPLES, MISS_EXAMPLES, readExample } from "@/lib/examples";
+import { sacrificeAccepted } from "@/lib/chess/material";
 import { startNodeEngine } from "./helpers";
 
 let engine: UciEngine;
@@ -11,20 +12,31 @@ beforeAll(async () => {
 });
 afterAll(() => engine.quit());
 
-test.each(Object.entries({ ...MISS_EXAMPLES, ...BLUNDER_EXAMPLES }))("the article example %s is what the article says", async (_, source) => {
+// "queen" is also a name in MISS_EXAMPLES.
+const prefixed = Object.fromEntries(Object.entries(BRILLIANT_EXAMPLES).map(([name, source]) => [`brilliant ${name}`, source]));
+
+test.each(Object.entries({ ...MISS_EXAMPLES, ...BLUNDER_EXAMPLES, ...prefixed }))("the article example %s is what the article says", async (_, source) => {
   const game = parsePgn(source.pgn);
   const analysis = await analyzeGame(game, engine);
   const last = game.plies.length - 1;
-  const moment = analysis.moments.find((m) => m.ply === last)!;
-  expect(moment.type).toBe(source.type);
-  const wins = analysis.wins.slice(-3).map((w) => (moment.color === "w" ? w : 100 - w));
+  const { color } = game.plies[last];
+  expect(analysis.moves[last].type).toBe(source.type);
+  const wins = analysis.wins.slice(-3).map((w) => (color === "w" ? w : 100 - w));
   // The engine's number moves a little with the time it gets.
   source.wins.forEach((win, i) => expect(Math.abs(wins[i] - win)).toBeLessThanOrEqual(5));
 
   const example = readExample(source);
   expect(example.better).toHaveLength(source.better.length);
   expect(example.played).toHaveLength(source.next.length + 1);
+  if (!source.better.length) return;
   const [shown] = await engine.search(game.startFen, [...game.plies.slice(0, last).map((p) => p.uci), source.better[0]], { lines: 1, depth: 14, ms: 600 });
   // After a mating move there is nothing left to search.
   if (shown) expect(100 - shown.win).toBeGreaterThanOrEqual(source.wins[1] - 5);
+});
+
+test("the unmarked mate in the brilliant guide is a sacrifice and ends in checkmate", () => {
+  const { played } = readExample(BRILLIANT_EXAMPLES.winning);
+  expect(sacrificeAccepted(readExample(BRILLIANT_EXAMPLES.winning).fen, played[0].uci)?.san).toBe("Rxg8");
+  expect(played.at(-1)!.san).toBe("Nf7#");
+  expect(readExample(BRILLIANT_EXAMPLES.queen).played.at(-1)!.san).toBe("Nd5#");
 });
