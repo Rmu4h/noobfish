@@ -49,3 +49,21 @@ export function playLine(fen: string, ucis: string[]): LineStep[] {
 export const moveNumber = (fen: string) => Number(fen.split(" ")[5]);
 /** Opponent-of-White style notation: Black's moves are written with a leading ellipsis. */
 export const notate = (s: { san: string; color: Color }) => (s.color === "b" ? "…" : "") + s.san;
+
+/** Moves a visitor tried on the board instead of the ones in the game. */
+export type Variation = {
+  /** Index in `fens` of the game position it starts from. */
+  from: number;
+  steps: LineStep[];
+};
+
+/** The game up to a position, continued with other moves. */
+export function branch(game: ParsedGame, from: number, ucis: string[]): ParsedGame {
+  const steps = playLine(game.fens[from], ucis);
+  const fens = [...game.fens.slice(0, from + 1), ...steps.map((s) => s.fen)];
+  return {
+    startFen: game.startFen,
+    plies: [...game.plies.slice(0, from), ...steps.map(({ san, uci, color }, i) => ({ san, uci, color, fen: fens[from + i] }))],
+    fens,
+  };
+}

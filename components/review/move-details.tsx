@@ -14,9 +14,9 @@ export type LineKey = "best" | "alt" | "why";
 /** Moves marked with their own color, on the board and in the list. */
 export const isMarked = (type: Mark) => type !== "best" && type !== "good";
 
-const MOOD: Record<MoveType, Mood> = { mistake: "think", blunder: "oops", missed: "missed", brilliant: "wow", best: "calm", good: "calm" };
+export const MOOD: Record<MoveType, Mood> = { mistake: "think", blunder: "oops", missed: "missed", brilliant: "wow", best: "calm", good: "calm" };
 
-function MoveRow({ color, dashed, label, san, win, pressed, onClick }: {
+export function MoveRow({ color, dashed, label, san, win, pressed, onClick }: {
   color: string;
   dashed?: boolean;
   label: string;

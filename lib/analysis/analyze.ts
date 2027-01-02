@@ -72,18 +72,21 @@ function finalWin(chess: Chess): number | null {
   return chess.isStalemate() || chess.isInsufficientMaterial() ? 50 : null;
 }
 
-export async function analyzeGame(
-  game: ParsedGame,
-  engine: Engine,
-  onProgress: (a: Analysis) => void = () => {},
-): Promise<Analysis> {
-  const { plies, fens, startFen } = game;
+/** What is known about one move once it has been checked. */
+export type Rating = {
+  move: MoveResult;
+  /** Set for moves that changed the game, and for mistakes. */
+  moment: KeyMoment | null;
+  /** Winning chances of the player who moved. */
+  before: number;
+  after: number;
+};
+
+/** Rates moves of one game. Positions are evaluated first, then `rate` judges the move between two of them. */
+function startRating({ plies, fens, startFen }: ParsedGame, engine: Engine) {
   const ucis = plies.map((p) => p.uci);
   const wins: number[] = [];
   const lines: EngineLine[][] = [];
-  const moves: MoveResult[] = [];
-  const moments: KeyMoment[] = [];
-  const mistakes: KeyMoment[] = [];
 
   const evaluate = async (i: number, options: SearchOptions) => {
     const chess = new Chess(fens[i]);
@@ -106,7 +109,7 @@ export async function analyzeGame(
     const isBest = lines[i][0]?.moves[0] === uci || (winAfter === 100 && !lines[i + 1].length);
     let accept: ReturnType<typeof sacrificeAccepted> = null;
     const type = classify({
-      winEarlier: i ? forSide(wins[i - 1], color) : null,
+      winEarlier: wins[i - 1] === undefined ? null : forSide(wins[i - 1], color),
       winBefore,
       winAfter,
       isBest,
@@ -115,11 +118,11 @@ export async function analyzeGame(
     return { type, winBefore, winAfter, isBest, accept: accept as ReturnType<typeof sacrificeAccepted> };
   };
 
-  await evaluate(0, SCAN);
-  for (let i = 0; i < plies.length; i++) {
-    await evaluate(i + 1, SCAN);
+  const rate = async (i: number): Promise<Rating> => {
     let verdict = judge(i);
     if (isKeyType(verdict.type) || verdict.type === "mistake") {
+      // Telling a missed chance from a blunder takes the position one move earlier.
+      if (i && wins[i - 1] === undefined) await evaluate(i - 1, SCAN);
       // Confirm with a deeper search before telling anyone they went wrong, or how badly.
       await evaluate(i, CHECK);
       await evaluate(i + 1, { ...CHECK, lines: 1 });
@@ -131,6 +134,7 @@ export async function analyzeGame(
     }
     const { type, winBefore, winAfter, isBest, accept } = verdict;
     const best = isBest ? null : suggest(plies[i].fen, lines[i][0]);
+    let moment: KeyMoment | null = null;
     if (isKeyType(type) || type === "mistake") {
       const ply = plies[i];
       const [first, second] = lines[i];
@@ -156,7 +160,7 @@ export async function analyzeGame(
           winAfter,
         });
       }
-      (type === "mistake" ? mistakes : moments).push({
+      moment = {
         ply: i,
         no: moveNumber(ply.fen),
         color: ply.color,
@@ -170,13 +174,39 @@ export async function analyzeGame(
         only: !close,
         why: explanation.why,
         line: explanation.line,
-      });
+      };
     }
-    moves.push({
-      type,
-      accuracy: moveAccuracy(isBest ? 0 : Math.max(0, winBefore - winAfter)),
-      best,
-    });
+    const accuracy = moveAccuracy(isBest ? 0 : Math.max(0, winBefore - winAfter));
+    return { move: { type, accuracy, best }, moment, before: winBefore, after: winAfter };
+  };
+
+  return { wins, evaluate, rate };
+}
+
+/** Rates only the last move of `game`, by the same rules as a whole game. */
+export async function rateLastMove(game: ParsedGame, engine: Engine): Promise<Rating> {
+  const { evaluate, rate } = startRating(game, engine);
+  const last = game.plies.length - 1;
+  await evaluate(last, SCAN);
+  await evaluate(last + 1, SCAN);
+  return rate(last);
+}
+
+export async function analyzeGame(
+  game: ParsedGame,
+  engine: Engine,
+  onProgress: (a: Analysis) => void = () => {},
+): Promise<Analysis> {
+  const { wins, evaluate, rate } = startRating(game, engine);
+  const moves: MoveResult[] = [];
+  const moments: KeyMoment[] = [];
+  const mistakes: KeyMoment[] = [];
+  await evaluate(0, SCAN);
+  for (let i = 0; i < game.plies.length; i++) {
+    await evaluate(i + 1, SCAN);
+    const { move, moment } = await rate(i);
+    if (moment) (moment.type === "mistake" ? mistakes : moments).push(moment);
+    moves.push(move);
     onProgress({ wins: wins.slice(0, i + 2), moves: [...moves], moments: [...moments], mistakes: [...mistakes], done: false });
   }
   return { wins, moves, moments, mistakes, done: true };

@@ -2,12 +2,12 @@
 
 import type { Color } from "chess.js";
 import { useEffect, useMemo, useState } from "react";
-import { analyzeGame, type Analysis } from "@/lib/analysis/analyze";
+import { analyzeGame, type Analysis, type MoveResult, type Rating } from "@/lib/analysis/analyze";
 import { startBrowserEngine } from "@/lib/analysis/engine";
 import { markOf, type Mark } from "@/lib/analysis/rules";
-import { lastBookMoves } from "@/lib/chess/book";
+import { inBook, lastBookMoves } from "@/lib/chess/book";
 import { moveTimes } from "@/lib/chess/clock";
-import { moveNumber, type LineStep, type ParsedGame } from "@/lib/chess/game";
+import { moveNumber, playLine, type LineStep, type ParsedGame, type Variation } from "@/lib/chess/game";
 import { outcomeOf, type GameRecord, type Player } from "@/lib/chesscom/api";
 import { loadReview, rememberedName, rememberName, rememberSound, saveReview, soundIsOn } from "@/lib/store";
 import { loadSounds } from "@/lib/sound";
@@ -19,8 +19,10 @@ import { Icon, MoveTypeIcon } from "../icons";
 import { Panel, PanelBody, Stage } from "../layout";
 import { Button } from "../ui/button";
 import { MoveDetails, type LineKey } from "./move-details";
-import { MoveList } from "./move-list";
+import { MoveList, type ListLine } from "./move-list";
+import { OwnMove } from "./own-move";
 import { AccuracyCard, Comparison, KeyMomentCard, PlayerBadge, Verdict } from "./overview";
+import { useRatings } from "./use-ratings";
 import { TYPE_NAME, WinGraph } from "./win-graph";
 
 const EMPTY: Analysis = { wins: [], moves: [], moments: [], mistakes: [], done: false };
@@ -114,7 +116,10 @@ function useAnalysis(record: GameRecord, game: ParsedGame) {
 const squares = (uci: string) => [uci.slice(0, 2), uci.slice(2, 4)];
 
 /** `ply` is remembered on the overview, so the Moves tab returns to it. */
-type View = { tab: Tab; ply: number; line: LineKey | null; step: number };
+type View = { tab: Tab; ply: number; line: LineKey | "own" | null; step: number };
+
+/** Moves the visitor tried, and the place in the review they left to do so. */
+type Own = Variation & { tab: Tab; ply: number };
 
 export function Review({ record, game, initialSide }: { record: GameRecord; game: ParsedGame; initialSide: Color }) {
   const { analysis, failed, retry } = useAnalysis(record, game);
@@ -125,7 +130,10 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
     if (!rememberedName()) rememberName((side === "w" ? record.black : record.white).name);
   };
   const [view, setView] = useState<View>({ tab: "overview", ply: 0, line: null, step: 0 });
+  const [own, setOwn] = useState<Own | null>(null);
   const [early, setEarly] = useState(false);
+  /** The position in which a piece is being moved. A running analysis must not change the board then. */
+  const [held, setHeld] = useState<number | null>(null);
   const [sound, setSound] = useState(soundIsOn);
   useEffect(() => {
     if (sound) loadSounds();
@@ -139,25 +147,63 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
   const times = useMemo(() => moveTimes(record.timeControl, record.pgn, game), [record, game]);
 
   const { ply } = view;
+  const bestAt = (i: number) => (analysis.moments.find((m) => m.ply === i) ?? analysis.mistakes.find((m) => m.ply === i) ?? analysis.moves[i])?.best?.uci;
   const total = game.plies.length;
   const analyzed = analysis.moves.length;
   const moments = useMemo(() => analysis.moments.filter((m) => m.color === side), [analysis.moments, side]);
   const wins = useMemo(() => analysis.wins.map((w) => (side === "w" ? w : 100 - w)), [analysis.wins, side]);
-  const waiting = !analysis.done && !early;
-  const onMoves = view.tab === "moves" && !waiting && !failed;
+  const waiting = (!analysis.done || held !== null) && !early;
+  const reading = view.tab === "moves" && !waiting && !failed;
+  const onOwn = reading && view.line === "own" && !!own;
+  const onMoves = reading && (onOwn || ply < analyzed);
 
   const played = game.plies[ply];
-  const result = analysis.moves[ply];
+  const result: MoveResult | undefined = analysis.moves[ply];
   const moment = useMemo(() => [...analysis.moments, ...analysis.mistakes].find((m) => m.ply === ply), [analysis, ply]);
   const lines: Record<LineKey, LineStep[] | undefined> = {
     best: (moment ? moment.best : result?.best)?.line,
     alt: moment?.alt?.line,
     why: moment?.line,
   };
-  const line = (onMoves && view.line && lines[view.line]) || null;
+  const line = (onMoves && view.line && (view.line === "own" ? own?.steps : lines[view.line])) || null;
   const shown = line?.[view.step];
   /** Turns the winning chances of the player who moved into those of the reviewed player. */
-  const mine = (win: number) => (played.color === side ? win : 100 - win);
+  const mineAs = (color: Color) => (win: number) => (color === side ? win : 100 - win);
+  const mine = mineAs(played.color);
+
+  const rated = useRatings(game, own);
+  const ownRatings = rated.map((r, i): Rating | "failed" | undefined => {
+    // The review has already named the best move here. A second look must not disagree with it.
+    const known = i === 0 && own && r && r !== "failed" && r.move.type === "good" && bestAt(own.from) === own.steps[0].uci;
+    return known ? { ...r, move: { ...r.move, type: "best", best: null } } : r;
+  });
+  const ownMarks = ownRatings.map((r, i) => (own && r && r !== "failed" ? markOf(r.move.type, inBook(own.steps[i].fen)) : undefined));
+
+  /** Where the shown position stands: a position of the game, and the moves tried after it. */
+  const place = (): Variation => {
+    if (onOwn && own) return { from: own.from, steps: own.steps.slice(0, view.step + 1) };
+    if (line) return { from: line[0].color === played.color ? ply : ply + 1, steps: line.slice(0, view.step + 1) };
+    if (onMoves) return { from: ply + 1, steps: [] };
+    if (waiting) return { from: held ?? analyzed, steps: [] };
+    return { from: analysis.done && !moments.length ? total : 0, steps: [] };
+  };
+  /** Plays a move the visitor made on the board. */
+  const play = (uci: string) => {
+    const { from, steps } = place();
+    setHeld(null);
+    setEarly(true);
+    // The move may be the next one already, in the open line or in the game.
+    if (line?.[view.step + 1]?.uci === uci) return setView({ ...view, step: view.step + 1 });
+    if (!steps.length && from < analyzed && game.plies[from].uci === uci) return open(from);
+    const [step] = playLine(steps.at(-1)?.fen ?? game.fens[from], [uci]);
+    if (!step) return;
+    const back: Pick<Own, "tab" | "ply"> =
+      onOwn && own ? own : onMoves ? { tab: "moves", ply } : waiting && from ? { tab: "moves", ply: from - 1 } : { tab: "overview", ply: 0 };
+    const again = !steps.length && own?.from === from && own.steps[0].uci === uci;
+    setOwn({ from, steps: again ? own.steps : [...steps, step], tab: back.tab, ply: back.ply });
+    setView({ tab: "moves", ply: back.ply, line: "own", step: steps.length });
+  };
+  const leaveOwn = () => own && setView({ tab: own.tab, ply: own.ply, line: null, step: 0 });
 
   /** Shows a move; going past either end returns to the overview. */
   const open = (to: number) => {
@@ -170,7 +216,9 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
   const go = (by: 1 | -1) => {
     if (!line) return open(ply + by);
     const step = view.step + by;
-    setView(line[step] ? { ...view, step } : { ...view, line: null, step: 0 });
+    if (line[step]) setView({ ...view, step });
+    else if (onOwn) leaveOwn();
+    else setView({ ...view, line: null, step: 0 });
   };
   useEffect(() => {
     if (!onMoves) return;
@@ -188,7 +236,7 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
 
   // The page takes the color of a blunder or a brilliant move, but not of the better line.
   // An opponent's blunder gets a softer color, so bright red always means your own.
-  const type = onMoves ? result.type : null;
+  const type = onMoves && !onOwn && result ? result.type : null;
   const tone =
     (type === "blunder" || type === "brilliant") && (!line || view.line === "why")
       ? type === "blunder" && played.color !== side ? "opponent-blunder" : type
@@ -220,7 +268,21 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
   const before = moment ? mine(moment.before) : wins[ply];
   const after = moment ? mine(moment.after) : wins[ply + 1];
   if (onMoves) {
-    if (line && shown) {
+    if (onOwn && own && shown) {
+      fen = shown.fen;
+      marks = squares(shown.uci);
+      badge = ownMarks[view.step] ?? null;
+      label = `Position after ${shown.san}`;
+      // Until the move is rated, the bar keeps the last known chances.
+      win = wins[own.from] ?? 50;
+      for (let i = 0; i <= view.step; i++) {
+        const r = ownRatings[i];
+        if (r && r !== "failed") win = mineAs(own.steps[i].color)(r.after);
+      }
+      const now = ownRatings[view.step];
+      const better = now && now !== "failed" && now.moment?.best;
+      if (better) arrows = [{ uci: better.uci, color: ARROW.best }];
+    } else if (line && shown) {
       fen = shown.fen;
       marks = squares(shown.uci);
       // Only the better move itself was rated, not the moves that follow it.
@@ -228,7 +290,7 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
       label = `Position after ${shown.san}`;
       // A line starts either before the played move or after it.
       win = view.line === "alt" && moment?.alt ? mine(moment.alt.win) : line[0].color === played.color ? before : after;
-    } else {
+    } else if (result) {
       showPly(ply);
       badge = markOf(result.type, lastBook.includes(ply));
       if (moment) {
@@ -241,19 +303,21 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
       }
     }
     if (badge) markColor = `var(--color-${badge})`;
-  } else if (waiting && analyzed) showPly(analyzed - 1);
+  } else if (waiting && (held ?? analyzed)) showPly((held ?? analyzed) - 1);
   else if (analysis.done && !moments.length && total) showPly(total - 1);
 
+  /** The visitor's line follows the shown move instead of replacing it. */
+  const startsLater = onOwn && own!.from > ply;
   // Positions in playing order. A better line first takes the played move back.
   const order = useMemo(
-    () => (line ? [game.fens[ply + 1], ...(line[0].color === played.color ? [played.fen] : []), ...line.map((s) => s.fen)] : game.fens),
-    [game.fens, line, played, ply],
+    () => (line ? [game.fens[ply + 1], ...(line[0].color === played.color && !startsLater ? [played.fen] : []), ...line.map((s) => s.fen)] : game.fens),
+    [game.fens, line, played, ply, startsLater],
   );
 
   const board = (
     <>
       <PlayerRow player={opponent} color={side === "w" ? "b" : "w"} />
-      <BoardWithBar fen={fen} side={side} marks={marks} markColor={markColor} badge={badge} arrows={arrows} label={label} win={win} order={order} sound={sound && onMoves} stays={onMoves} />
+      <BoardWithBar fen={fen} side={side} marks={marks} markColor={markColor} badge={badge} arrows={arrows} label={label} win={win} order={order} sound={sound && onMoves} stays={onMoves} onMove={failed ? undefined : play} onHold={(on) => setHeld(on && waiting ? (held ?? analyzed) : null)} />
       <PlayerRow player={me} color={side} />
     </>
   );
@@ -277,7 +341,7 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
     const last = game.plies[Math.min(analyzed, total - 1)];
     return (
       <Stage board={board} panel={
-        <Panel foot={moments.length > 0 && (
+        <Panel foot={analyzed > 0 && (
           <Button variant="cta" size="xl" className="flex-1" onClick={() => setEarly(true)}>See what’s ready</Button>
         )}>
           <PanelBody>
@@ -288,7 +352,7 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
             <div role="progressbar" aria-label="Analysis progress" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-3 flex-none overflow-hidden rounded-xl bg-line">
               <div className="h-full rounded-xl bg-gold transition-[width] duration-300" style={{ width: `${percent}%` }} />
             </div>
-            <p className="text-muted">The analysis runs on your device, so keep this tab open.</p>
+            <p className="text-muted">The analysis runs on your device, so keep this tab open. Meanwhile, you can move the pieces on the board and see how your own ideas are rated.</p>
             {moments.length > 0 && (
               <div className="border-t border-line pt-3.5">
                 <h2 className="mb-2 font-sans text-base font-normal text-muted">Found so far</h2>
@@ -308,15 +372,29 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
     );
   }
 
-  const tabs = <Tabs tab={view.tab} onTab={(tab) => setView({ ...view, tab })} />;
+  const tabs = <Tabs tab={onMoves ? "moves" : "overview"} onTab={(tab) => setView({ ...view, tab })} />;
   const progress = !analysis.done && (
     <p role="status" className="text-muted">Still analyzing: {Math.round((analyzed / total) * 100)}%.</p>
   );
 
   if (onMoves) {
     const last = ply === total - 1;
+    const mover = line?.[view.step].color ?? played.color;
     const stuck = !line && !last && ply + 1 >= analyzed;
+    const listed: ListLine[] = [];
+    if (own) listed.push({
+      at: Math.min(own.from, total - 1),
+      steps: own.steps,
+      marks: ownMarks,
+      step: onOwn ? view.step : null,
+      label: "Your own line",
+      onStep: (step) => {
+        if (!onOwn) setOwn({ ...own, tab: "moves" });
+        setView({ tab: "moves", ply: own.ply, line: "own", step });
+      },
+    });
     const lineLabel = view.line === "why" ? "What the explanation shows" : `New line after ${line?.[0].san}`;
+    if (line && !onOwn) listed.push({ at: ply, steps: line, step: view.step, label: lineLabel, onStep: (step) => setView({ ...view, step }) });
     return (
       <Stage board={board} panel={
         <Panel
@@ -336,7 +414,15 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
           }
         >
           <PanelBody id="review-panel" role="tabpanel" aria-labelledby="tab-moves">
-            <MoveDetails
+            {onOwn && shown ? (
+              <OwnMove
+                step={shown}
+                rating={ownRatings[view.step]}
+                opponent={mover === side ? null : opponent.name}
+                mine={mineAs(mover)}
+                onClose={line?.[view.step + 1] ? leaveOwn : undefined}
+              />
+            ) : result && <MoveDetails
               ply={played}
               result={result}
               lastBook={lastBook.includes(ply)}
@@ -345,21 +431,18 @@ export function Review({ record, game, initialSide }: { record: GameRecord; game
               before={before}
               after={after}
               mine={mine}
-              line={line && view.line}
+              line={line && view.line !== "own" ? view.line : null}
               steps={line}
               onLine={toggleLine}
-            />
+            />}
             <MoveList
               plies={game.plies}
               moves={analysis.moves}
               book={lastBook}
               times={times}
               current={ply}
-              line={line}
-              step={view.step}
-              lineLabel={lineLabel}
+              lines={listed}
               onPick={open}
-              onStep={(step) => setView({ ...view, step })}
             />
             {progress}
           </PanelBody>
