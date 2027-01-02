@@ -14,4 +14,10 @@ export const GUIDES = {
     description: "The reason is usually your opponent’s next move. Three blunders you can play through, and how to find the reason in your own games.",
     published: "2027-01-02",
   },
+  limit: {
+    path: "/learn/chess-com-game-review-limit",
+    title: "How many free game reviews do you get on Chess.com?",
+    description: "Free Chess.com accounts get one full game review a day. What still works after that, and three free ways to check the rest of your games.",
+    published: "2027-01-02",
+  },
 } satisfies Record<string, ArticleInfo>;
