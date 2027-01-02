@@ -7,6 +7,7 @@ import { playback, soundOf, track, type Tracked } from "@/lib/chess/motion";
 import { playMove } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { MoveTypeIcon } from "./icons";
+import { useMoves } from "./use-moves";
 
 /** Color of the arrows a visitor draws, chosen by the site owner. */
 const DRAWN = "rgba(255, 170, 0, 0.65)";
@@ -20,18 +21,20 @@ function drawnShape([a, b]: [number, number], [c, d]: [number, number]) {
   return `M${at(36, 11)}L${at(neck, 11)}L${at(neck, 26)}L${at(length, 0)}L${at(neck, -26)}L${at(neck, -11)}L${at(36, -11)}Z`;
 }
 
+/** The square under the pointer. */
+const squareFinder = (side: Color) => (e: PointerEvent<HTMLElement>) => {
+  const box = e.currentTarget.getBoundingClientRect();
+  const f = Math.floor(((e.clientX - box.left) / box.width) * 8);
+  const r = Math.floor(((e.clientY - box.top) / box.height) * 8);
+  if (f < 0 || f > 7 || r < 0 || r > 7) return null;
+  return side === "w" ? FILES[f] + (8 - r) : FILES[7 - f] + (r + 1);
+};
+
 /** Arrows drawn with the right mouse button. They belong to one position and go away with it. */
-function useDrawing(fen: string, side: Color) {
+function useDrawing(fen: string, squareAt: (e: PointerEvent<HTMLElement>) => string | null) {
   const [drawn, setDrawn] = useState<{ fen: string; arrows: string[] }>({ fen, arrows: [] });
   const [drag, setDrag] = useState<{ from: string; to: string } | null>(null);
   const arrows = drawn.fen === fen ? drawn.arrows : [];
-  const squareAt = (e: PointerEvent<HTMLElement>) => {
-    const box = e.currentTarget.getBoundingClientRect();
-    const f = Math.floor(((e.clientX - box.left) / box.width) * 8);
-    const r = Math.floor(((e.clientY - box.top) / box.height) * 8);
-    if (f < 0 || f > 7 || r < 0 || r > 7) return null;
-    return side === "w" ? FILES[f] + (8 - r) : FILES[7 - f] + (r + 1);
-  };
   return {
     arrows: drag && drag.from !== drag.to ? [...arrows.filter((a) => a !== drag.from + drag.to), drag.from + drag.to] : arrows,
     handlers: {
@@ -125,15 +128,30 @@ type BoardProps = {
   order?: string[];
   /** Plays a sound with every move. */
   sound?: boolean;
+  /** Lets the visitor move the pieces of the side to move. */
+  onMove?: (uci: string) => void;
+  /** Called when the visitor picks a piece up and puts it down. */
+  onHold?: (on: boolean) => void;
 };
+
+const PROMOTIONS = { q: "queen", n: "knight", r: "rook", b: "bishop" };
 
 /** Turning the board around is not a move, so each side gets its own board. */
 export const Board = (props: BoardProps) => <SideBoard key={props.side ?? "w"} {...props} />;
 
-function SideBoard({ fen, side = "w", arrows = [], marks = [], markColor = "#FFC42E", badge, label, order = [], sound = false }: BoardProps) {
+function SideBoard({ fen, side = "w", arrows = [], marks = [], markColor = "#FFC42E", badge, label, order = [], sound = false, onMove, onHold }: BoardProps) {
   const { shown, settled } = usePlayback(fen, order);
   const [tracked, setTracked] = useState(() => track(null, shown));
-  const drawing = useDrawing(fen, side);
+  const squareAt = squareFinder(side);
+  const drawing = useDrawing(fen, squareAt);
+  const moving = useMoves(fen, squareAt, onMove, onHold);
+  const handlers = {
+    ...drawing.handlers,
+    onPointerDown: (e: PointerEvent<HTMLElement>) => (drawing.handlers.onPointerDown(e), moving.handlers.onPointerDown(e)),
+    onPointerMove: (e: PointerEvent<HTMLElement>) => (drawing.handlers.onPointerMove(e), moving.handlers.onPointerMove(e)),
+    onPointerUp: (e: PointerEvent<HTMLElement>) => (drawing.handlers.onPointerUp(e), moving.handlers.onPointerUp(e)),
+    onPointerCancel: () => (drawing.handlers.onPointerCancel(), moving.handlers.onPointerCancel()),
+  };
   let now = tracked;
   if (tracked.fen !== shown) setTracked((now = track(tracked, shown)));
   useMoveSound(now, order, sound);
@@ -155,7 +173,7 @@ function SideBoard({ fen, side = "w", arrows = [], marks = [], markColor = "#FFC
     return { left: `${Math.min(x + 94, 777) / 8}%`, top: `${Math.max(y + 6, 23) / 8}%` };
   };
   return (
-    <div role="img" aria-label={label} {...drawing.handlers} className="relative isolate aspect-square overflow-hidden bg-[#b98b57]">
+    <div role="img" aria-label={label} {...handlers} className="relative isolate aspect-square overflow-hidden bg-[#b98b57]">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/board-wood.webp" alt="" className="absolute inset-0 size-full" />
       <svg viewBox="0 0 800 800" aria-hidden className="absolute inset-0 size-full">
@@ -163,6 +181,7 @@ function SideBoard({ fen, side = "w", arrows = [], marks = [], markColor = "#FFC
           const [x, y] = xy(s);
           return <rect key={s} x={x} y={y} width="100" height="100" fill={markColor} opacity=".55" />;
         })}
+        {moving.from && <rect x={xy(moving.from)[0]} y={xy(moving.from)[1]} width="100" height="100" fill="#FFC42E" opacity=".55" />}
         <g fontFamily="'Segoe UI', Arial, sans-serif" fontSize="23" fontWeight="600">
           {ranks.map((n, i) => (
             <text key={n} x="6" y={i * 100 + 24} fill={i % 2 ? "#EBCFA6" : "#64401F"}>{n}</text>
@@ -178,8 +197,21 @@ function SideBoard({ fen, side = "w", arrows = [], marks = [], markColor = "#FFC
       ))}
       {now.pieces.map((p) => (
         // eslint-disable-next-line @next/next/no-img-element
-        <img key={p.id} src={`/pieces/${p.name}.svg`} alt="" draggable={false} data-square={p.square} className={cn("piece", p.moved && "z-2")} style={place(p.square)} />
+        <img key={p.id} src={`/pieces/${p.name}.svg`} alt="" draggable={false} data-square={p.square} 
+          className={cn("piece", p.moved && "z-2", moving.movable.has(p.square) && "piece-movable", moving.drag?.square === p.square && "piece-dragged")}
+          style={moving.drag?.square === p.square ? { transform: `translate(${moving.drag.x}%, ${moving.drag.y}%)` } : place(p.square)}
+        />
       ))}
+      {moving.targets.length > 0 && (
+        <svg viewBox="0 0 800 800" aria-hidden className="pointer-events-none absolute inset-0 z-3 size-full">
+          {moving.targets.map((s) => {
+            const [x, y] = xy(s);
+            return now.pieces.some((p) => p.square === s)
+              ? <circle key={s} cx={x + 50} cy={y + 50} r="44" fill="none" stroke="#14213D" strokeWidth="9" opacity=".5" />
+              : <circle key={s} cx={x + 50} cy={y + 50} r="15" fill="#14213D" opacity=".5" />;
+          })}
+        </svg>
+      )}
       {settled && arrows.length > 0 && (
         <svg key={fen} viewBox="0 0 800 800" aria-hidden className="arrows absolute inset-0 z-3 size-full">
           {arrows.map((a) => {
@@ -206,6 +238,23 @@ function SideBoard({ fen, side = "w", arrows = [], marks = [], markColor = "#FFC
             <path key={a} d={drawnShape(xy(a.slice(0, 2)), xy(a.slice(2, 4)))} fill={DRAWN} />
           ))}
         </svg>
+      )}
+      {moving.promotion && (
+        <div
+          role="group"
+          aria-label="Promote to"
+          onPointerDown={(e) => e.stopPropagation()}
+          onPointerUp={(e) => e.stopPropagation()}
+          className={cn("absolute z-5 flex w-[12.5%] bg-white shadow-[0_2px_12px_rgb(20_33_61/0.5)]", xy(moving.promotion.to)[1] ? "bottom-0 flex-col-reverse" : "top-0 flex-col")}
+          style={{ left: `${xy(moving.promotion.to)[0] / 8}%` }}
+        >
+          {Object.entries(PROMOTIONS).map(([piece, name]) => (
+            <button key={piece} type="button" aria-label={name} onClick={() => moving.promotion?.choose(piece)} className="aspect-square hover:bg-gold">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/pieces/${fen.split(" ")[1]}${piece.toUpperCase()}.svg`} alt="" draggable={false} className="size-full" />
+            </button>
+          ))}
+        </div>
       )}
     </div>
   );

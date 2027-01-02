@@ -99,6 +99,16 @@
     transition: transform 0.22s ease-in-out;
     user-select: none;
   }
+  /* A finger on a movable piece drags it. Anywhere else on the board it scrolls the page. */
+  .piece-movable {
+    cursor: grab;
+    touch-action: none;
+  }
+  .piece-dragged {
+    z-index: 4;
+    cursor: grabbing;
+    transition: none;
+  }
   /* A captured piece stays until the other one arrives. */
   .piece-taken {
     z-index: 0;

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef } from "react";
 import type { MoveResult } from "@/lib/analysis/analyze";
-import { markOf } from "@/lib/analysis/rules";
+import { markOf, type Mark } from "@/lib/analysis/rules";
 import { showTime } from "@/lib/chess/clock";
 import { moveNumber, type LineStep, type Ply } from "@/lib/chess/game";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,19 @@ import { TYPE_NAME } from "./win-graph";
 /** A move's number, read from the position after it. */
 const numberOf = (s: LineStep) => `${moveNumber(s.fen) - (s.color === "b" ? 1 : 0)}${s.color === "b" ? "..." : "."}`;
 
-function Line({ steps, step, label, onStep }: { steps: LineStep[]; step: number; label: string; onStep: (step: number) => void }) {
+export type ListLine = {
+  /** The game move it is listed under. */
+  at: number;
+  steps: LineStep[];
+  /** Marks of the moves that were rated. */
+  marks?: (Mark | undefined)[];
+  /** The step on the board, or null when the board shows the game. */
+  step: number | null;
+  label: string;
+  onStep: (step: number) => void;
+};
+
+function Line({ steps, marks, step, label, onStep }: ListLine) {
   return (
     <div role="group" aria-label={label} className="mt-0.5 mb-1.5 ml-3 flex flex-wrap items-center gap-x-[3px] gap-y-0.5 border-l-2 border-field py-0.5 pl-3">
       {steps.map((s, i) => (
@@ -20,11 +32,12 @@ function Line({ steps, step, label, onStep }: { steps: LineStep[]; step: number;
           key={i}
           type="button"
           onClick={() => onStep(i)}
-          aria-label={`${numberOf(s)} ${s.san}`}
+          aria-label={`${numberOf(s)} ${s.san}${marks?.[i] ? `, ${TYPE_NAME[marks[i]]}` : ""}`}
           aria-current={i === step || undefined}
           className={cn("flex min-h-11 items-center gap-[3px] rounded-md px-1.5 font-semibold wide:min-h-8", i === step ? "bg-ink text-white [--piece-lines:var(--color-ink)]" : "text-muted hover:bg-soft")}
         >
           {(s.color === "w" || i === 0) && <span className="font-medium">{numberOf(s)}</span>}
+          {marks?.[i] && <span className={cn("rounded-full", i === step && "bg-white p-px")}><MoveTypeIcon type={marks[i]} size={16} /></span>}
           <MoveText san={s.san} color={s.color} size={22} />
         </button>
       ))}
@@ -32,7 +45,7 @@ function Line({ steps, step, label, onStep }: { steps: LineStep[]; step: number;
   );
 }
 
-export function MoveList({ plies, moves, book, times, current, line, step, lineLabel, onPick, onStep }: {
+export function MoveList({ plies, moves, book, times, current, lines, onPick }: {
   plies: Ply[];
   /** Results so far; moves without one cannot be opened yet. */
   moves: MoveResult[];
@@ -41,20 +54,18 @@ export function MoveList({ plies, moves, book, times, current, line, step, lineL
   /** Seconds spent on each move, when the game has them. */
   times: number[] | null;
   current: number;
-  /** The line being shown under the current move. */
-  line: LineStep[] | null;
-  step: number;
-  lineLabel: string;
+  /** Moves that were not played, shown under the game moves they belong to. */
+  lines: ListLine[];
   onPick: (ply: number) => void;
-  onStep: (step: number) => void;
 }) {
   const list = useRef<HTMLDivElement>(null);
+  const open = lines.find((l) => l.step !== null);
   // Follow the current move inside the list without scrolling the page.
   useEffect(() => {
     const box = list.current;
     const item = box?.querySelector<HTMLElement>("[aria-current]");
     if (box && item) box.scrollTop = item.offsetTop - box.clientHeight / 2 + item.clientHeight / 2;
-  }, [current, line, step]);
+  }, [current, open?.label, open?.step, open?.steps.length]);
 
   const rows: { no: number; w?: number; b?: number }[] = [];
   plies.forEach((p, i) => {
@@ -87,13 +98,13 @@ export function MoveList({ plies, moves, book, times, current, line, step, lineL
         type="button"
         disabled={!type}
         onClick={() => onPick(i)}
-        aria-current={(i === current && !line) || undefined}
+        aria-current={(i === current && !open) || undefined}
         aria-label={`Move ${moveNumber(plies[i].fen)}, ${san}${marked ? `, ${TYPE_NAME[type]}` : ""}${times ? `, ${showTime(times[i])}` : ""}`}
         className={cn(
           "flex min-h-11 items-center gap-[5px] rounded-[7px] pr-0.5 pl-1 text-left font-semibold whitespace-nowrap enabled:hover:bg-soft disabled:opacity-50 wide:min-h-[33px]",
           marked && (type === "brilliant" ? "text-brilliant-text" : TYPE_TEXT[type]),
           i === current && "bg-soft",
-          i === current && !line && "ring-2 ring-current ring-inset",
+          i === current && !open && "ring-2 ring-current ring-inset",
         )}
       >
         {marked ? <MoveTypeIcon type={type} size={18} /> : <span className="w-4.5 flex-none" />}
@@ -114,7 +125,7 @@ export function MoveList({ plies, moves, book, times, current, line, step, lineL
               {/* The same times are read out with the moves. */}
               {times && <div aria-hidden className="px-1 text-xs leading-[15px] text-muted tabular-nums">{time(r.w)}{time(r.b)}</div>}
             </div>
-            {line && (r.w === current || r.b === current) && <Line steps={line} step={step} label={lineLabel} onStep={onStep} />}
+            {lines.map((l) => (r.w === l.at || r.b === l.at) && <Line key={l.label} {...l} />)}
           </Fragment>
         ))}
       </div>
