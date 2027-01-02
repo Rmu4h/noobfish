@@ -65,7 +65,6 @@ function useDrawing(fen: string, side: Color) {
 
 export type BoardArrow = { uci: string; color: string; dashed?: boolean };
 
-export const ARROW = { best: "#12804A", alt: "#2463EB" };
 const FILES = "abcdefgh";
 
 function arrowShape([a, b]: [number, number], [c, d]: [number, number]) {
@@ -158,7 +157,7 @@ function SideBoard({ fen, side = "w", arrows = [], marks = [], markColor = "#FFC
   return (
     <div role="img" aria-label={label} {...drawing.handlers} className="relative isolate aspect-square overflow-hidden bg-[#b98b57]">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/board-wood.jpg" alt="" className="absolute inset-0 size-full" />
+      <img src="/board-wood.webp" alt="" className="absolute inset-0 size-full" />
       <svg viewBox="0 0 800 800" aria-hidden className="absolute inset-0 size-full">
         {marks.map((s) => {
           const [x, y] = xy(s);

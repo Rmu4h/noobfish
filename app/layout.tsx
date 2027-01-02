@@ -8,7 +8,7 @@ const montserrat = Montserrat({ subsets: ["latin"], weight: ["800"], variable: "
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
-  title: { default: "NoobFish: free chess game review, no limits, no login", template: "%s | NoobFish" },
+  title: { default: "Free chess game review, no limits, no login | NoobFish", template: "%s | NoobFish" },
   description: SITE.description,
   openGraph: { siteName: "NoobFish", type: "website" },
   twitter: { card: "summary_large_image" },
