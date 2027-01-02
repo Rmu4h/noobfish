@@ -46,3 +46,4 @@ next-env.d.ts
 
 # copied from npm on install/build
 /public/engine/
+__pycache__/
