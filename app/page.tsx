@@ -6,6 +6,7 @@ import { LinkForm } from "@/components/forms";
 import { MoveTypeIcon } from "@/components/icons";
 import { RULES } from "@/lib/analysis/rules";
 import { ARROW } from "@/lib/arrow";
+import { GUIDES } from "@/lib/guides";
 import { SITE } from "@/lib/site";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -106,6 +107,16 @@ export default function Home() {
             </div>
           ))}
         </div>
+      </section>
+      <section className="pt-6 pb-6">
+        <h2 className="text-2xl leading-tight">Guides</h2>
+        <ul className="mt-4 flex flex-col gap-1">
+          {Object.values(GUIDES).map((g) => (
+            <li key={g.path}>
+              <Link href={g.path} className="flex min-h-11 items-center self-start underline hover:decoration-2">{g.title}</Link>
+            </li>
+          ))}
+        </ul>
       </section>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: SITE_NAME }} />
     </div>
