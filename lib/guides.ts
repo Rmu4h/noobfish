@@ -38,4 +38,10 @@ export const GUIDES = {
     description: "The engine settings, the winning chance formula and the limits behind every label, with the numbers the site uses.",
     published: "2027-01-02",
   },
+  study: {
+    path: "/learn/missed-chances-by-rating",
+    title: "How often do chess players miss a chance?",
+    description: "We checked 389,683 big mistakes in Lichess games. Opponents failed to punish one in three. See the rate for your rating.",
+    published: "2027-01-02",
+  },
 } satisfies Record<string, ArticleInfo>;
